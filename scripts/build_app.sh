@@ -1,0 +1,61 @@
+#!/bin/bash
+# Builds Tock.app from source (release configuration, ad-hoc signed).
+# Usage: ./scripts/build_app.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+swift build -c release
+
+APP="build/Tock.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp .build/release/Tock "$APP/Contents/MacOS/Tock"
+
+cat > "$APP/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Tock</string>
+    <key>CFBundleDisplayName</key>
+    <string>Tock</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.bashar.tock</string>
+    <key>CFBundleVersion</key>
+    <string>1.0.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleExecutable</key>
+    <string>Tock</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 Bashar. MIT License.</string>
+</dict>
+</plist>
+EOF
+
+echo -n "APPL????" > "$APP/Contents/PkgInfo"
+
+# Optional icon: drop your AppIcon.icns into scripts/ (or Resources/) to bundle it.
+ICONSRC=""
+for candidate in scripts/AppIcon.icns Resources/AppIcon.icns; do
+    if [ -f "$candidate" ]; then ICONSRC="$candidate"; break; fi
+done
+if [ -n "$ICONSRC" ]; then
+    cp "$ICONSRC" "$APP/Contents/Resources/AppIcon.icns"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist"
+    echo "Bundled icon from $ICONSRC"
+else
+    echo "No AppIcon.icns found — building without an icon (drop scripts/AppIcon.icns and rebuild)."
+fi
+
+codesign --force --sign - "$APP"
+echo "Built $APP"
