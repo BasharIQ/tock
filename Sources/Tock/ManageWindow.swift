@@ -27,8 +27,7 @@ final class ManageWindowController {
 struct ManageView: View {
     @ObservedObject private var store = Store.shared
     @State private var selectedProjectID: UUID?
-    @State private var showNewProject = false
-    @State private var showNewTask = false
+    @State private var sheet: ManageSheet?
     @State private var projectToDelete: Project?
 
     var body: some View {
@@ -52,15 +51,19 @@ struct ManageView: View {
             .foregroundStyle(Console.ink)
         }
         .frame(minWidth: 760, minHeight: 500)
-        .onReceive(NotificationCenter.default.publisher(for: .tockShowNewProject)) { _ in showNewProject = true }
+        .onReceive(NotificationCenter.default.publisher(for: .tockShowNewProject)) { _ in sheet = .newProject }
         .onReceive(NotificationCenter.default.publisher(for: .tockShowNewTask)) { note in
             if let id = note.object as? UUID { selectedProjectID = id }
-            showNewTask = true
+            sheet = .newTask
         }
-        .sheet(isPresented: $showNewProject) { NewProjectSheet { selectedProjectID = $0 } }
-        .sheet(isPresented: $showNewTask) {
-            if let project = selectedProject {
-                NewTaskSheet(projects: data.projects, projectID: project.id) { selectedProjectID = $0 }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .newProject:
+                NewProjectSheet { selectedProjectID = $0 }
+            case .newTask:
+                if let project = selectedProject {
+                    NewTaskSheet(projects: data.projects, projectID: project.id) { selectedProjectID = $0 }
+                }
             }
         }
         .alert("Delete \"\(projectToDelete?.name ?? "")\"?", isPresented: Binding(get: { projectToDelete != nil }, set: { if !$0 { projectToDelete = nil } })) {
@@ -80,7 +83,7 @@ struct ManageView: View {
                     selectedProjectID = project.id
                 }
             }
-            Button { showNewProject = true } label: {
+            Button { sheet = .newProject } label: {
                 Text("+ new project").font(Console.mono(11)).foregroundStyle(Console.tertiary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).frame(height: 30)
             }.buttonStyle(.plain).keyboardShortcut("n", modifiers: [.command, .shift])
@@ -101,7 +104,7 @@ struct ManageView: View {
 
     @ViewBuilder private var detail: some View {
         if let project = selectedProject {
-            ProjectDetailView(project: project, showNewTask: { showNewTask = true })
+            ProjectDetailView(project: project, showNewTask: { sheet = .newTask }).id(project.id)
         } else {
             Text("SELECT A PROJECT").font(Console.mono(11)).foregroundStyle(Console.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -110,6 +113,11 @@ struct ManageView: View {
 
     private var data: StoreData { store.data }
     private var selectedProject: Project? { data.projects.first { $0.id == selectedProjectID } ?? data.projects.first }
+}
+
+private enum ManageSheet: Identifiable {
+    case newProject, newTask
+    var id: Self { self }
 }
 
 private struct ProjectSidebarRow: View {
@@ -291,8 +299,9 @@ private struct TaskControl: View {
 
 struct SessionsEditor: View {
     let task: Task
+    @ObservedObject private var store = Store.shared
+
     var body: some View {
-        let store = Store.shared
         VStack(alignment: .leading, spacing: 3) {
             ForEach(task.sessions.indices, id: \.self) { index in
                 let session = task.sessions[index]
@@ -311,7 +320,10 @@ struct SessionsEditor: View {
                     Text(Format.dateTime(start))
                     Text("→")
                     Text("now").foregroundStyle(Console.coral)
-                    Spacer(); Text(Format.duration(store.runningElapsed())).foregroundStyle(Console.ink)
+                    Spacer()
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(Format.duration(store.runningElapsed(now: context.date))).foregroundStyle(Console.ink)
+                    }
                 }.font(Console.mono(11)).frame(height: 22)
             } else if task.sessions.isEmpty {
                 Text("— no sessions").font(Console.mono(11)).foregroundStyle(Console.muted).padding(.leading, 20)
