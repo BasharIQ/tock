@@ -46,8 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let window = NSMenu(title: "Window")
         window.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let appMenu = NSMenu(title: "Tock")
+        appMenu.addItem(withTitle: "Quit Tock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let main = NSMenu()
-        for menu in [NSMenu(title: "Tock"), edit, window] {
+        for menu in [appMenu, edit, window] {
             let item = NSMenuItem()
             item.submenu = menu
             main.addItem(item)
