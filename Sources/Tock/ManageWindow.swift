@@ -79,7 +79,7 @@ struct ManageView: View {
                 let totals = Store.shared.grandTotals()
                 Text(Format.duration(totals.time)).font(Console.mono(11)).monospacedDigit()
                 Text(Console.money(totals.money)).font(Console.mono(11)).monospacedDigit()
-            }.padding(12).overlay(alignment: .top) { Rectangle().fill(Console.border).frame(height: 1) }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(12).overlay(alignment: .top) { Rectangle().fill(Console.border).frame(height: 1) }
         }
     }
 
