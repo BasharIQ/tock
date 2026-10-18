@@ -7,6 +7,7 @@ final class MenuBuilder: NSObject, NSWindowDelegate {
     private let panel = ConsolePopoverPanel()
     private weak var target: AppDelegate?
     private var anchorTop: CGFloat?
+    private let layout = PopoverLayout()
 
     func configure(target: AppDelegate) {
         self.target = target
@@ -21,7 +22,8 @@ final class MenuBuilder: NSObject, NSWindowDelegate {
             newProject: { [weak target] in target?.presentNewProject() },
             manage: { [weak target] in target?.openManage(nil) },
             export: { [weak target] in target?.exportCSV(nil) },
-            toggleHUD: { [weak target] in target?.toggleOverlay(nil) }
+            toggleHUD: { [weak target] in target?.toggleOverlay(nil) },
+            layout: layout
         )
         panel.contentView = NSHostingView(rootView: root)
     }
@@ -37,13 +39,13 @@ final class MenuBuilder: NSObject, NSWindowDelegate {
         guard let statusWindow = button.window else { return }
         let buttonRect = button.convert(button.bounds, to: nil)
         let screenRect = statusWindow.convertToScreen(buttonRect)
+        let visible = (statusWindow.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        layout.maxListHeight = max(80, screenRect.minY - visible.minY - 4 - 8 - 340)
         let host = panel.contentView
         host?.layoutSubtreeIfNeeded()
         let fitting = host?.fittingSize ?? NSSize(width: 300, height: 460)
         let size = NSSize(width: 300, height: max(120, fitting.height))
         panel.setContentSize(size)
-        let screen = statusWindow.screen ?? NSScreen.main
-        let visible = screen?.visibleFrame ?? .zero
         let x = min(max(visible.minX + 8, screenRect.maxX - size.width), visible.maxX - size.width - 8)
         anchorTop = screenRect.minY - 4
         panel.setFrameTopLeftPoint(NSPoint(x: x, y: screenRect.minY - 4))
@@ -88,10 +90,10 @@ private struct ConsolePopoverView: View {
     let manage: () -> Void
     let export: () -> Void
     let toggleHUD: () -> Void
+    @ObservedObject var layout: PopoverLayout
     @ObservedObject private var store = Store.shared
     @State private var eventMonitor: Any?
-    private static let maxListHeight = max(200, (NSScreen.main?.visibleFrame.height ?? 800) - 360)
-    @State private var listHeight = ConsolePopoverView.maxListHeight
+    @State private var listHeight = CGFloat.greatestFiniteMagnitude
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -105,7 +107,7 @@ private struct ConsolePopoverView: View {
                     ProjectsList(toggleTask: { id in let action = perform { toggleTask(id) }; action() })
                         .background(GeometryReader { Color.clear.preference(key: ListHeightKey.self, value: $0.size.height) })
                 }
-                .frame(height: min(listHeight, Self.maxListHeight))
+                .frame(height: min(listHeight, layout.maxListHeight))
                 .onPreferenceChange(ListHeightKey.self) { listHeight = $0 }
                 Divider().overlay(Console.border)
                 VStack(spacing: 0) {
@@ -157,6 +159,7 @@ private struct ConsolePopoverView: View {
                 case "m": manage(); return nil
                 case "e": export(); return nil
                 case "q": NSApp.terminate(nil); return nil
+                case "w": close(); return nil
                 default: break
                 }
             }
@@ -168,6 +171,10 @@ private struct ConsolePopoverView: View {
         if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
         eventMonitor = nil
     }
+}
+
+final class PopoverLayout: ObservableObject {
+    @Published var maxListHeight: CGFloat = 400
 }
 
 private struct ListHeightKey: PreferenceKey {
