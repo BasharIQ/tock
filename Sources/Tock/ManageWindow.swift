@@ -198,7 +198,7 @@ private struct ConsoleTaskRow: View {
     var body: some View {
         let store = Store.shared
         let running = store.data.runningTaskID == task.id
-        let elapsed = task.totalTime + (running ? store.runningElapsed() : 0)
+        let elapsed = store.time(of: task)
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 if task.isFinished { Text("✓").font(Console.mono(11)).frame(width: 20) }
@@ -215,7 +215,7 @@ private struct ConsoleTaskRow: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
                 Text(Format.duration(elapsed)).frame(width: 84, alignment: .trailing)
                 Text(String(format: "%.2f", Format.decimalHours(elapsed))).foregroundStyle(Console.secondary).frame(width: 60, alignment: .trailing)
-                Text(Console.money(running ? store.runningEarnings() : store.earnings(task: task))).frame(width: 84, alignment: .trailing)
+                Text(Console.money(store.earnings(task: task))).frame(width: 84, alignment: .trailing)
                 Text(task.isFinished ? "done" : (running ? "rec" : "open"))
                     .foregroundStyle(running ? Console.coral : Console.tertiary).frame(width: 70, alignment: .leading)
             }

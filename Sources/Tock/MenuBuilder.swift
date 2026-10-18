@@ -261,7 +261,7 @@ private struct PopoverTaskRow: View {
                 ConsoleKeyBadge(text: index <= 9 ? "\(index)" : "")
                 Text(task.name).font(Console.grotesk(12, weight: running ? .semibold : .regular)).lineLimit(1)
                 Spacer()
-                Text(Format.duration(task.totalTime + (running ? store.runningElapsed() : 0)))
+                Text(Format.duration(store.time(of: task)))
                     .font(Console.mono(11)).foregroundStyle(Console.secondary).monospacedDigit()
             }.padding(.horizontal, 14).frame(height: 26)
         }

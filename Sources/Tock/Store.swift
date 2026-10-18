@@ -52,13 +52,13 @@ final class Store {
     /// Total elapsed for the running task including prior sessions.
     func runningTaskElapsed(now: Date = Date()) -> TimeInterval {
         guard let task = runningTask() else { return 0 }
-        return task.totalTime + runningElapsed(now: now)
+        return time(of: task, now: now)
     }
 
     /// Live earnings for the running task at its project's rate.
     func runningEarnings(now: Date = Date()) -> Double {
-        guard let task = runningTask(), let project = project(of: task) else { return 0 }
-        return Format.money((task.totalTime + runningElapsed(now: now)) / 3600 * project.hourlyRate)
+        guard let task = runningTask() else { return 0 }
+        return earnings(task: task, now: now)
     }
 
     @discardableResult
@@ -201,25 +201,25 @@ final class Store {
         data.projects.first { $0.id == task.projectID }
     }
 
-    func earnings(task: Task) -> Double {
+    func time(of task: Task, now: Date = Date()) -> TimeInterval {
+        data.time(of: task, now: now)
+    }
+
+    func earnings(task: Task, now: Date = Date()) -> Double {
         guard let project = project(of: task) else { return 0 }
-        return Format.money(task.totalTime / 3600 * project.hourlyRate)
+        return Format.amount(time(of: task, now: now), rate: project.hourlyRate)
     }
 
-    func totals(projectID: UUID) -> (time: TimeInterval, money: Double) {
+    func totals(projectID: UUID, now: Date = Date()) -> (time: TimeInterval, money: Double) {
         let tasks = tasks(of: projectID)
-        let time = tasks.reduce(0) { $0 + $1.totalTime }
-        guard let project = data.projects.first(where: { $0.id == projectID }) else { return (time, 0) }
-        return (time, Format.money(time / 3600 * project.hourlyRate))
+        let time = tasks.reduce(0) { $0 + self.time(of: $1, now: now) }
+        let money = tasks.reduce(0) { $0 + earnings(task: $1, now: now) }
+        return (time, Format.money(money))
     }
 
-    func grandTotals() -> (time: TimeInterval, money: Double) {
-        let time = data.tasks.reduce(0) { $0 + $1.totalTime }
-        var money = 0.0
-        for project in data.projects {
-            money += totals(projectID: project.id).money
-        }
-        return (time, Format.money(money))
+    func grandTotals(now: Date = Date()) -> (time: TimeInterval, money: Double) {
+        let all = data.projects.map { totals(projectID: $0.id, now: now) }
+        return (all.reduce(0) { $0 + $1.time }, Format.money(all.reduce(0) { $0 + $1.money }))
     }
 
     // MARK: - Persistence

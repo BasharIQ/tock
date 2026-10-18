@@ -22,7 +22,7 @@ enum CSVExporter {
     /// Columns: Project, Task, Started, Date Finished, Time Taken, Hours, Rate, Amount.
     /// "Date Finished" is when Finish was clicked; empty for unfinished tasks.
     /// A BOM is prepended so Excel opens the file as UTF-8.
-    static func makeCSV(data: StoreData) -> String {
+    static func makeCSV(data: StoreData, now: Date = Date()) -> String {
         var lines = ["Project,Task,Started,Date Finished,Time Taken,Hours,Rate,Amount"]
         let projects = Dictionary(uniqueKeysWithValues: data.projects.map { ($0.id, $0) })
         let tasks = data.tasks.sorted {
@@ -34,15 +34,16 @@ enum CSVExporter {
         for task in tasks {
             let project = projects[task.projectID]
             let rate = project?.hourlyRate ?? 0
+            let time = data.time(of: task, now: now)
             lines.append([
                 escape(project?.name ?? ""),
                 escape(task.name),
-                task.sessions.first.map { Format.dateTime($0.start) } ?? "",
+                data.sessions(of: task, now: now).map(\.start).min().map(Format.dateTime) ?? "",
                 task.finishedAt.map(Format.date) ?? "",
-                Format.duration(task.totalTime),
-                String(format: "%.2f", Format.decimalHours(task.totalTime)),
+                Format.duration(time),
+                String(format: "%.2f", Format.decimalHours(time)),
                 String(format: "%.2f", rate),
-                String(format: "%.2f", Format.money(task.totalTime / 3600 * rate)),
+                String(format: "%.2f", Format.amount(time, rate: rate)),
             ].joined(separator: ","))
         }
         return "\u{FEFF}" + lines.joined(separator: "\n") + "\n"

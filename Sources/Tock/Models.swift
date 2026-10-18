@@ -31,6 +31,15 @@ struct StoreData: Codable {
     var tasks: [Task] = []
     var runningTaskID: UUID? = nil
     var runningStart: Date? = nil
+
+    func sessions(of task: Task, now: Date = Date()) -> [Session] {
+        guard task.id == runningTaskID, let start = runningStart else { return task.sessions }
+        return task.sessions + [Session(start: start, end: max(start, now))]
+    }
+
+    func time(of task: Task, now: Date = Date()) -> TimeInterval {
+        sessions(of: task, now: now).reduce(0) { $0 + $1.duration }
+    }
 }
 
 extension Project {
@@ -83,6 +92,10 @@ enum Format {
 
     static func decimalHours(_ interval: TimeInterval) -> Double {
         money(interval / 3600)
+    }
+
+    static func amount(_ interval: TimeInterval, rate: Double) -> Double {
+        money(decimalHours(interval) * rate)
     }
 
     static func date(_ date: Date) -> String {
