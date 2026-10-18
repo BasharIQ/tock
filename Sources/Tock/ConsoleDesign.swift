@@ -24,6 +24,11 @@ enum Console {
     }
 
     static func money(_ value: Double) -> String { Store.shared.data.currencySymbol + Format.moneyString(value) }
+
+    static func rate(_ value: Double) -> String {
+        let amount = value == value.rounded() ? String(format: "%.0f", value) : Format.moneyString(value)
+        return "\(Store.shared.data.currencySymbol)\(amount)/h"
+    }
 }
 
 extension Color {

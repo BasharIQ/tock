@@ -125,13 +125,14 @@ private struct ProjectSidebarRow: View {
             Group {
                 if editing {
                     TextField("Project", text: $name, onCommit: commit).textFieldStyle(.plain).font(Console.grotesk(12, weight: .medium))
+                        .onExitCommand { name = project.name; editing = false }
                 } else {
-                    Text(project.name).font(Console.grotesk(12, weight: .medium)).lineLimit(1)
+                    Text(project.name).font(Console.grotesk(12, weight: .medium)).lineLimit(1).help(project.name)
                         .onTapGesture(count: 2) { name = project.name; editing = true }
                 }
             }
             Spacer()
-            Text("\(Console.money(project.hourlyRate))/h").font(Console.mono(10)).opacity(0.7)
+            Text(Console.rate(project.hourlyRate)).font(Console.mono(10)).opacity(0.7)
         }
         .padding(.horizontal, 12).frame(height: 30)
         .foregroundStyle(selected ? Console.paper : Console.ink)
@@ -150,6 +151,7 @@ struct ProjectDetailView: View {
     let project: Project
     let showNewTask: () -> Void
     @State private var expandedTaskID: UUID?
+    @State private var taskToDelete: Task?
 
     var body: some View {
         let store = Store.shared
@@ -163,7 +165,7 @@ struct ProjectDetailView: View {
                 HStack(spacing: 4) {
                     Text("rate").foregroundStyle(Console.tertiary)
                     TextField("0", value: Binding(get: { project.hourlyRate }, set: { store.setRate(projectID: project.id, rate: $0) }), format: .number)
-                        .textFieldStyle(.plain).frame(width: 46)
+                        .textFieldStyle(.plain).frame(width: 64)
                     Text("/h").foregroundStyle(Console.tertiary)
                 }.font(Console.mono(11)).padding(.horizontal, 8).frame(height: 26)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Console.controlBorder, lineWidth: 1))
@@ -183,13 +185,20 @@ struct ProjectDetailView: View {
                         Text("— no tasks").font(Console.mono(11)).foregroundStyle(Console.muted)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(16)
                     }
-                    ForEach(Array(tasks.enumerated()), id: \.element.id) { offset, task in
-                        ConsoleTaskRow(task: task, index: offset + 1, expanded: expandedTaskID == task.id) {
+                    ForEach(tasks) { task in
+                        ConsoleTaskRow(task: task, expanded: expandedTaskID == task.id,
+                                       delete: { if store.time(of: task) > 0 { taskToDelete = task } else { store.deleteTask(id: task.id) } }) {
                             expandedTaskID = expandedTaskID == task.id ? nil : task.id
                         }
                     }
                 }
             }
+        }
+        .alert("Delete \"\(taskToDelete?.name ?? "")\"?", isPresented: Binding(get: { taskToDelete != nil }, set: { if !$0 { taskToDelete = nil } })) {
+            Button("Delete", role: .destructive) { if let task = taskToDelete { Store.shared.deleteTask(id: task.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its \(Format.duration(taskToDelete.map { Store.shared.time(of: $0) } ?? 0)) of tracked time will be deleted too.")
         }
     }
 }
@@ -207,8 +216,8 @@ private struct TaskTableHeader: View {
 
 private struct ConsoleTaskRow: View {
     let task: Task
-    let index: Int
     let expanded: Bool
+    let delete: () -> Void
     let toggleExpanded: () -> Void
     @State private var editing = false
     @State private var name = ""
@@ -219,16 +228,17 @@ private struct ConsoleTaskRow: View {
         let elapsed = store.time(of: task)
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                if task.isFinished { Text("✓").font(Console.mono(11)).frame(width: 20) }
-                else { ConsoleKeyBadge(text: index <= 9 ? "\(index)" : "") }
+                TaskControl(task: task, running: running)
                 Group {
                     if editing {
                         TextField("Task", text: $name, onCommit: commit).textFieldStyle(.plain).font(Console.grotesk(12, weight: running ? .semibold : .regular))
+                            .onExitCommand { editing = false }
                     } else {
                         HStack(spacing: 6) {
+                            Text(expanded ? "▾" : "▸").font(Console.mono(10)).foregroundStyle(Console.muted)
                             Text(task.name).font(Console.grotesk(12, weight: running ? .semibold : .regular))
                             if let date = task.finishedAt { Text(Format.date(date)).font(Console.mono(10)).foregroundStyle(Console.muted) }
-                        }.onTapGesture(count: 2) { name = task.name; editing = true }
+                        }.onTapGesture(count: 2) { startRename() }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
                 Text(Format.duration(elapsed)).frame(width: 84, alignment: .trailing)
@@ -242,34 +252,72 @@ private struct ConsoleTaskRow: View {
             .background(running ? Console.runningRow : .clear)
             .contentShape(Rectangle()).onTapGesture { if !editing { toggleExpanded() } }
             .contextMenu {
+                if !task.isFinished { Button(running ? "Stop" : "Start") { store.toggle(taskID: task.id) } }
+                Button("Rename") { startRename() }
                 if task.isFinished { Button("Reopen") { store.reopen(taskID: task.id) } }
                 else { Button("Finish") { store.finish(taskID: task.id) } }
-                Divider(); Button("Delete", role: .destructive) { store.deleteTask(id: task.id) }
+                Divider(); Button("Delete…", role: .destructive, action: delete)
             }
-            if expanded && !task.isFinished { SessionsEditor(task: task) }
+            if expanded { SessionsEditor(task: task) }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(Console.softBorder).frame(height: 1) }
     }
+    private func startRename() { name = task.name; editing = true }
     private func commit() { if !name.trimmingCharacters(in: .whitespaces).isEmpty { Store.shared.renameTask(id: task.id, name: name.trimmingCharacters(in: .whitespaces)) }; editing = false }
+}
+
+private struct TaskControl: View {
+    let task: Task
+    let running: Bool
+
+    var body: some View {
+        Button {
+            if task.isFinished { Store.shared.reopen(taskID: task.id) } else { Store.shared.toggle(taskID: task.id) }
+        } label: {
+            Group {
+                if task.isFinished { Text("✓").font(Console.mono(11)) }
+                else if running { RoundedRectangle(cornerRadius: 1).fill(Console.coral).frame(width: 6, height: 6) }
+                else { Text("▶").font(Console.mono(7)).foregroundStyle(Console.tertiary) }
+            }
+            .frame(width: 16, height: 16)
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(task.isFinished ? .clear : Console.controlBorder, lineWidth: 1))
+            .frame(width: 20)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(task.isFinished ? "Reopen" : (running ? "Stop" : "Start"))
+    }
 }
 
 struct SessionsEditor: View {
     let task: Task
     var body: some View {
+        let store = Store.shared
         VStack(alignment: .leading, spacing: 3) {
             ForEach(task.sessions.indices, id: \.self) { index in
                 let session = task.sessions[index]
                 HStack(spacing: 10) {
                     Text("└").foregroundStyle(Console.muted)
-                    DatePicker("", selection: Binding(get: { session.start }, set: { Store.shared.updateSession(taskID: task.id, index: index, start: $0, end: session.end) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
+                    DatePicker("", selection: Binding(get: { session.start }, set: { store.updateSession(taskID: task.id, index: index, start: $0, end: session.end) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
                     Text("→")
-                    DatePicker("", selection: Binding(get: { session.end }, set: { Store.shared.updateSession(taskID: task.id, index: index, start: session.start, end: $0) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
+                    DatePicker("", selection: Binding(get: { session.end }, set: { store.updateSession(taskID: task.id, index: index, start: session.start, end: $0) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
                     Spacer(); Text(Format.duration(session.duration)).foregroundStyle(Console.ink)
-                    Button("del") { Store.shared.deleteSession(taskID: task.id, index: index) }.buttonStyle(.plain).foregroundStyle(Console.muted)
+                    Button("del") { store.deleteSession(taskID: task.id, index: index) }.buttonStyle(.plain).foregroundStyle(Console.muted)
                 }.font(Console.mono(11)).frame(height: 22)
             }
+            if store.data.runningTaskID == task.id, let start = store.data.runningStart {
+                HStack(spacing: 10) {
+                    Text("└").foregroundStyle(Console.muted)
+                    Text(Format.dateTime(start))
+                    Text("→")
+                    Text("now").foregroundStyle(Console.coral)
+                    Spacer(); Text(Format.duration(store.runningElapsed())).foregroundStyle(Console.ink)
+                }.font(Console.mono(11)).frame(height: 22)
+            } else if task.sessions.isEmpty {
+                Text("— no sessions").font(Console.mono(11)).foregroundStyle(Console.muted).padding(.leading, 20)
+            }
             Button("+ add session") {
-                let now = Date(); Store.shared.addSession(taskID: task.id, start: now.addingTimeInterval(-3600), end: now)
+                let now = Date(); store.addSession(taskID: task.id, start: now.addingTimeInterval(-3600), end: now)
             }.buttonStyle(.plain).font(Console.mono(11)).foregroundStyle(Console.tertiary).padding(.leading, 20).padding(.top, 2)
         }
         .padding(.top, 4).padding(.leading, 46).padding(.trailing, 16).padding(.bottom, 10)
