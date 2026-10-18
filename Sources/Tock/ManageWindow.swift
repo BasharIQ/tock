@@ -57,7 +57,7 @@ struct ManageView: View {
             if let id = note.object as? UUID { selectedProjectID = id }
             showNewTask = true
         }
-        .sheet(isPresented: $showNewProject) { NewProjectSheet() }
+        .sheet(isPresented: $showNewProject) { NewProjectSheet { selectedProjectID = $0 } }
         .sheet(isPresented: $showNewTask) {
             if let project = selectedProject {
                 NewTaskSheet(projects: data.projects, projectID: project.id) { selectedProjectID = $0 }
@@ -278,18 +278,30 @@ struct SessionsEditor: View {
 }
 
 struct NewProjectSheet: View {
+    let created: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var rate = ""
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
+    private var parsedRate: Double? {
+        let text = rate.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        if text.isEmpty { return 0 }
+        return Double(text).flatMap { $0 >= 0 ? $0 : nil }
+    }
     var body: some View {
         ConsoleSheet(title: "new project") {
             ConsoleField(label: "name", text: $name, placeholder: "project name")
-            HStack(spacing: 8) { Text("rate").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading); Text(Store.shared.data.currencySymbol).foregroundStyle(Console.tertiary); TextField("0", text: $rate).textFieldStyle(.plain).frame(width: 60); Text("/h").foregroundStyle(Console.tertiary) }
-                .font(Console.mono(12)).padding(.horizontal, 8).frame(width: 150, height: 28).overlay(RoundedRectangle(cornerRadius: 4).stroke(Console.controlBorder, lineWidth: 1))
+            HStack(spacing: 10) {
+                HStack(spacing: 8) { Text("rate").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading); Text(Store.shared.data.currencySymbol).foregroundStyle(Console.tertiary); TextField("0", text: $rate).textFieldStyle(.plain).frame(width: 70); Text("/h").foregroundStyle(Console.tertiary) }
+                    .font(Console.mono(12)).padding(.horizontal, 8).frame(height: 28).fixedSize()
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(parsedRate == nil ? Console.ink : Console.controlBorder, lineWidth: 1))
+                if parsedRate == nil { Text("enter a number").font(Console.mono(11)).foregroundStyle(Console.tertiary) }
+            }
         } buttons: {
             Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
-            Button("create  ↵") { Store.shared.addProject(name: name.trimmingCharacters(in: .whitespaces), hourlyRate: Double(rate.replacingOccurrences(of: ",", with: ".")) ?? 0); dismiss() }
-                .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button("create  ↵") { created(Store.shared.addProject(name: trimmedName, hourlyRate: parsedRate ?? 0).id); dismiss() }
+                .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4))
+                .disabled(trimmedName.isEmpty || parsedRate == nil).opacity(trimmedName.isEmpty || parsedRate == nil ? 0.4 : 1)
                 .keyboardShortcut(.defaultAction)
         }
     }
@@ -311,7 +323,8 @@ struct NewTaskSheet: View {
         } buttons: {
             Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
             Button("create  ↵") { Store.shared.addTask(name: name.trimmingCharacters(in: .whitespaces), projectID: projectID); created(projectID); dismiss() }
-                .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4))
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).opacity(name.trimmingCharacters(in: .whitespaces).isEmpty ? 0.4 : 1)
                 .keyboardShortcut(.defaultAction)
         }
     }
