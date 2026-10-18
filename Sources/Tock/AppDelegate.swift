@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let button = statusItem?.button else { return }
         let running = store.isRunning
         let title = running
-            ? "\(Format.duration(store.runningTaskElapsed())) · $\(Format.moneyString(store.runningEarnings()))"
+            ? "\(Format.duration(store.runningTaskElapsed())) · \(Console.money(store.runningEarnings()))"
             : "Tock"
         button.image = statusPill(title: title, running: running)
         statusItem.length = button.image?.size.width ?? NSStatusItem.variableLength

@@ -79,6 +79,11 @@ struct ManageView: View {
                 let totals = Store.shared.grandTotals()
                 Text(Format.duration(totals.time)).font(Console.mono(11)).monospacedDigit()
                 Text(Console.money(totals.money)).font(Console.mono(11)).monospacedDigit()
+                HStack(spacing: 6) {
+                    ConsoleMicroLabel(text: "currency")
+                    TextField("none", text: Binding(get: { Store.shared.data.currencySymbol }, set: { Store.shared.setCurrencySymbol($0) }))
+                        .textFieldStyle(.plain).font(Console.mono(11)).frame(width: 40)
+                }.padding(.top, 8)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(12).overlay(alignment: .top) { Rectangle().fill(Console.border).frame(height: 1) }
         }
     }
@@ -119,7 +124,7 @@ private struct ProjectSidebarRow: View {
                 }
             }
             Spacer()
-            Text("$\(Format.moneyString(project.hourlyRate))/h").font(Console.mono(10)).opacity(0.7)
+            Text("\(Console.money(project.hourlyRate))/h").font(Console.mono(10)).opacity(0.7)
         }
         .padding(.horizontal, 12).frame(height: 30)
         .foregroundStyle(selected ? Console.paper : Console.ink)
@@ -267,7 +272,7 @@ struct NewProjectSheet: View {
     var body: some View {
         ConsoleSheet(title: "new project") {
             ConsoleField(label: "name", text: $name, placeholder: "project name")
-            HStack(spacing: 8) { Text("rate").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading); Text("$").foregroundStyle(Console.tertiary); TextField("0", text: $rate).textFieldStyle(.plain).frame(width: 60); Text("/h").foregroundStyle(Console.tertiary) }
+            HStack(spacing: 8) { Text("rate").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading); Text(Store.shared.data.currencySymbol).foregroundStyle(Console.tertiary); TextField("0", text: $rate).textFieldStyle(.plain).frame(width: 60); Text("/h").foregroundStyle(Console.tertiary) }
                 .font(Console.mono(12)).padding(.horizontal, 8).frame(width: 150, height: 28).overlay(RoundedRectangle(cornerRadius: 4).stroke(Console.controlBorder, lineWidth: 1))
         } buttons: {
             Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton()).frame(height: 26)

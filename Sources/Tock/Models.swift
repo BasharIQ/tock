@@ -31,6 +31,7 @@ struct StoreData: Codable {
     var tasks: [Task] = []
     var runningTaskID: UUID? = nil
     var runningStart: Date? = nil
+    var currencySymbol: String = "$"
 
     func sessions(of task: Task, now: Date = Date()) -> [Session] {
         guard task.id == runningTaskID, let start = runningStart else { return task.sessions }
@@ -70,6 +71,7 @@ extension StoreData {
         tasks = try c.decodeIfPresent([Task].self, forKey: .tasks) ?? []
         runningTaskID = try c.decodeIfPresent(UUID.self, forKey: .runningTaskID)
         runningStart = try c.decodeIfPresent(Date.self, forKey: .runningStart)
+        currencySymbol = try c.decodeIfPresent(String.self, forKey: .currencySymbol) ?? "$"
     }
 }
 

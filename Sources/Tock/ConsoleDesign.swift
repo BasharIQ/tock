@@ -23,7 +23,7 @@ enum Console {
         .system(size: size, weight: weight)
     }
 
-    static func money(_ value: Double) -> String { "$\(Format.moneyString(value))" }
+    static func money(_ value: Double) -> String { Store.shared.data.currencySymbol + Format.moneyString(value) }
 }
 
 extension Color {

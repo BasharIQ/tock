@@ -222,6 +222,11 @@ final class Store {
         return (all.reduce(0) { $0 + $1.time }, Format.money(all.reduce(0) { $0 + $1.money }))
     }
 
+    func setCurrencySymbol(_ symbol: String) {
+        data.currencySymbol = symbol
+        save()
+    }
+
     // MARK: - Persistence
 
     private func moveUnreadableFileAside() {
