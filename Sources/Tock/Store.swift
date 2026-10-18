@@ -9,6 +9,7 @@ final class Store {
 
     private let fileURL: URL
     private(set) var data: StoreData
+    private(set) var backupURL: URL?
 
     init(fileURL: URL? = nil) {
         let dir = FileManager.default
@@ -16,12 +17,16 @@ final class Store {
             .appendingPathComponent("Tock", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         self.fileURL = fileURL ?? dir.appendingPathComponent("store.json")
-        if let raw = try? Data(contentsOf: self.fileURL) {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            data = (try? decoder.decode(StoreData.self, from: raw)) ?? StoreData()
-        } else {
-            data = StoreData()
+        data = StoreData()
+        if FileManager.default.fileExists(atPath: self.fileURL.path) {
+            do {
+                let decoder = JSONDecoder()
+                decoder.dateDecodingStrategy = .iso8601
+                data = try decoder.decode(StoreData.self, from: Data(contentsOf: self.fileURL))
+            } catch {
+                NSLog("Tock: failed to load store: \(error)")
+                moveUnreadableFileAside()
+            }
         }
         if data.projects.isEmpty {
             data.projects = [Project(name: "General")]
@@ -218,6 +223,19 @@ final class Store {
     }
 
     // MARK: - Persistence
+
+    private func moveUnreadableFileAside() {
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyyMMdd-HHmmss"
+        let backup = fileURL.deletingPathExtension()
+            .appendingPathExtension("unreadable-\(stamp.string(from: Date())).json")
+        do {
+            try FileManager.default.moveItem(at: fileURL, to: backup)
+            backupURL = backup
+        } catch {
+            NSLog("Tock: failed to back up unreadable store: \(error)")
+        }
+    }
 
     private func save() {
         do {

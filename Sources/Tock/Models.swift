@@ -33,6 +33,37 @@ struct StoreData: Codable {
     var runningStart: Date? = nil
 }
 
+extension Project {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        hourlyRate = try c.decodeIfPresent(Double.self, forKey: .hourlyRate) ?? 0
+    }
+}
+
+extension Task {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        projectID = try c.decode(UUID.self, forKey: .projectID)
+        sessions = try c.decodeIfPresent([Session].self, forKey: .sessions) ?? []
+        finishedAt = try c.decodeIfPresent(Date.self, forKey: .finishedAt)
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? sessions.map(\.start).min() ?? Date()
+    }
+}
+
+extension StoreData {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        projects = try c.decodeIfPresent([Project].self, forKey: .projects) ?? []
+        tasks = try c.decodeIfPresent([Task].self, forKey: .tasks) ?? []
+        runningTaskID = try c.decodeIfPresent(UUID.self, forKey: .runningTaskID)
+        runningStart = try c.decodeIfPresent(Date.self, forKey: .runningStart)
+    }
+}
+
 // MARK: - Pure formatting / math helpers (unit-tested)
 
 enum Format {
