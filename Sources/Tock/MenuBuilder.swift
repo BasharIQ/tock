@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /// The Console dropdown: a transient custom popover rather than an NSMenu.
@@ -124,6 +125,7 @@ private struct ConsolePopoverView: View {
     private func installKeyMonitor() {
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.window is ConsolePopoverPanel else { return event }
+            if event.keyCode == UInt16(kVK_Escape) { close(); return nil }
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             if let chars = event.charactersIgnoringModifiers, let number = Int(chars), (1...9).contains(number) {
                 let tasks = Store.shared.data.projects.flatMap { Store.shared.tasks(of: $0.id).filter { !$0.isFinished } }
