@@ -44,6 +44,15 @@ EOF
 
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
 
+# Tray/app logo at runtime: Bundle.main looks up logo.png in Resources.
+if [ -f "Sources/Tock/Resources/logo.png" ]; then
+    cp "Sources/Tock/Resources/logo.png" "$APP/Contents/Resources/logo.png"
+    echo "Bundled logo.png"
+elif [ -f "logo.png" ]; then
+    cp "logo.png" "$APP/Contents/Resources/logo.png"
+    echo "Bundled logo.png (from repo root)"
+fi
+
 # Optional icon: drop your AppIcon.icns into scripts/ (or Resources/) to bundle it.
 ICONSRC=""
 for candidate in scripts/AppIcon.icns Resources/AppIcon.icns; do

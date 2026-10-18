@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="logo.png" alt="Tock logo" width="180">
+
 # ⏱ Tock
 
 **A free, local-only menu bar time tracker for freelancers who bill by the hour.**
