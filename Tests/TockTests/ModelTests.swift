@@ -147,4 +147,40 @@ extension Store {
         let (store, _) = makeStore()
         #expect(store.data.projects.first?.name == "General")
     }
+
+    @Test func storeFileWithOnlyRequiredKeysLoads() throws {
+        let (_, url) = makeStore()
+        let projectID = UUID()
+        try """
+        {"projects":[{"id":"\(projectID)","name":"Client A"}],
+         "tasks":[{"id":"\(UUID())","name":"Logo","projectID":"\(projectID)",
+                   "sessions":[{"start":"2026-10-01T09:00:00Z","end":"2026-10-01T17:00:00Z"}]}]}
+        """.write(to: url, atomically: true, encoding: .utf8)
+        let store = Store(fileURL: url)
+        #expect(store.data.projects.map(\.name) == ["Client A"])
+        #expect(store.data.tasks.map(\.name) == ["Logo"])
+        #expect(store.data.tasks.first?.totalTime == 28_800)
+    }
+
+    @Test func unreadableStoreFileIsKeptAsBackup() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tock-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("store.json")
+        try "{\"projects\": [".write(to: url, atomically: true, encoding: .utf8)
+        let store = Store(fileURL: url)
+        let backups = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent != "store.json" }
+            .map { try String(contentsOf: $0, encoding: .utf8) }
+        #expect(backups == ["{\"projects\": ["])
+        #expect(store.data.projects.map(\.name) == ["General"])
+    }
+
+    @Test func runningSessionCountsTowardTotals() {
+        let (store, _) = makeStore()
+        let project = store.addProject(name: "P", hourlyRate: 100)
+        let task = store.addTask(name: "T", projectID: project.id)!
+        store.start(taskID: task.id, at: Date().addingTimeInterval(-7_200))
+        #expect(store.totals(projectID: project.id).money == 200)
+        #expect(store.grandTotals().money == 200)
+    }
 }

@@ -55,6 +55,33 @@ private func sampleData() -> StoreData {
     @Test func bomPrefix() {
         #expect(CSVExporter.makeCSV(data: sampleData()).hasPrefix("\u{FEFF}"))
     }
+
+    @Test func amountIsBilledHoursTimesRate() {
+        let project = Project(name: "P", hourlyRate: 100)
+        var task = Task(name: "T", projectID: project.id)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        task.sessions = [Session(start: start, end: start.addingTimeInterval(3_620))]
+        let row = CSVExporter.makeCSV(data: StoreData(projects: [project], tasks: [task])).split(separator: "\n")[1]
+        #expect(row.hasSuffix(",1:00:20,1.01,100.00,101.00"))
+    }
+
+    @Test func runningSessionIsExported() {
+        let project = Project(name: "P", hourlyRate: 100)
+        let task = Task(name: "T", projectID: project.id)
+        let data = StoreData(projects: [project], tasks: [task], runningTaskID: task.id, runningStart: Date().addingTimeInterval(-7_200))
+        let row = CSVExporter.makeCSV(data: data).split(separator: "\n")[1]
+        #expect(row.hasSuffix(",2:00:00,2.00,100.00,200.00"))
+    }
+
+    @Test func startedIsEarliestSession() {
+        let project = Project(name: "P", hourlyRate: 0)
+        var task = Task(name: "T", projectID: project.id)
+        let late = Date(timeIntervalSince1970: 1_700_100_000)
+        let early = Date(timeIntervalSince1970: 1_700_000_000)
+        task.sessions = [Session(start: late, end: late.addingTimeInterval(60)), Session(start: early, end: early.addingTimeInterval(60))]
+        let row = CSVExporter.makeCSV(data: StoreData(projects: [project], tasks: [task])).split(separator: "\n")[1]
+        #expect(row.split(separator: ",")[2] == Format.dateTime(early))
+    }
 }
 
 // Swift Testing has no XCTAssertEqual; keep parity with common expectations.
