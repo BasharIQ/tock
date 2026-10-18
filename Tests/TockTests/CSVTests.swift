@@ -1,14 +1,15 @@
+import Foundation
 import Testing
 @testable import Tock
 
 private func sampleData() -> StoreData {
     let project = Project(name: "Client A", hourlyRate: 60)
-    let finished = Task(name: "Design", projectID: project.id)
+    var finished = Task(name: "Design", projectID: project.id)
     let start = Date(timeIntervalSince1970: 1_700_000_000)
     finished.sessions = [Session(start: start, end: start.addingTimeInterval(5_400))]
     finished.finishedAt = start.addingTimeInterval(6_000)
 
-    let running = Task(name: "Dev", projectID: project.id)
+    var running = Task(name: "Dev", projectID: project.id)
     running.sessions = [Session(start: start, end: start.addingTimeInterval(600))]
 
     return StoreData(projects: [project], tasks: [finished, running])
