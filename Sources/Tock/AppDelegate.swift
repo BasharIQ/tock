@@ -9,38 +9,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var timer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let logo = AppIcon.logo { NSApp.applicationIconImage = logo }
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-            button.title = "⏱"
+            button.imagePosition = .imageOnly
+            button.target = self
+            button.action = #selector(togglePopover(_:))
             button.toolTip = "Tock — ⌥⌘S to start/stop"
         }
-        statusItem.menu = NSMenu()
-        statusItem.menu?.delegate = menuBuilder
-        menuBuilder.target = self
+        menuBuilder.configure(target: self)
 
-        let hotkeyRegistered = HotKeyCenter.shared.register { [weak self] in
-            self?.toggleRunningShortcut()
-        }
-        if !hotkeyRegistered {
+        if !HotKeyCenter.shared.register(handler: { [weak self] in self?.toggleRunningShortcut() }) {
             alert("The global keybind ⌥⌘S could not be registered — it may already be used by another app. You can still start/stop from the menu bar.")
         }
 
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.tick()
-        }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         tick()
     }
 
     private func tick() {
         guard let button = statusItem?.button else { return }
-        if store.isRunning {
-            button.title = "▶ \(Format.duration(store.runningTaskElapsed())) · $\(Format.moneyString(store.runningEarnings()))"
-            button.toolTip = store.runningTask()?.name ?? "Tock"
-        } else {
-            button.title = "⏱"
-            button.toolTip = "Tock — ⌥⌘S to start/stop"
-        }
+        let running = store.isRunning
+        let title = running
+            ? "\(Format.duration(store.runningTaskElapsed())) · $\(Format.moneyString(store.runningEarnings()))"
+            : "Tock"
+        button.image = statusPill(title: title, running: running)
+        statusItem.length = button.image?.size.width ?? NSStatusItem.variableLength
+        button.toolTip = running ? (store.runningTask()?.name ?? "Tock") : "Tock — ⌥⌘S to start/stop"
+    }
+
+    private func statusPill(title: String, running: Bool) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(calibratedWhite: 0.957, alpha: 1)]
+        let textSize = (title as NSString).size(withAttributes: attributes)
+        let size = NSSize(width: ceil(textSize.width) + 30, height: 22)
+        let image = NSImage(size: size)
+        image.lockFocus()
+        NSColor(calibratedWhite: 0.102, alpha: 1).setFill()
+        NSBezierPath(roundedRect: NSRect(origin: .zero, size: size), xRadius: 4, yRadius: 4).fill()
+        (running ? NSColor(calibratedRed: 1, green: 0.353, blue: 0.282, alpha: 1) : NSColor(calibratedWhite: 0.63, alpha: 1)).setFill()
+        NSBezierPath(ovalIn: NSRect(x: 8, y: 8, width: 6, height: 6)).fill()
+        (title as NSString).draw(at: NSPoint(x: 20, y: 4), withAttributes: attributes)
+        image.unlockFocus()
+        image.isTemplate = false
+        return image
+    }
+
+    @objc func togglePopover(_ sender: Any?) {
+        guard let button = statusItem.button else { return }
+        menuBuilder.toggle(relativeTo: button)
     }
 
     // MARK: - Tracking actions
@@ -52,98 +70,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if let last = store.lastWorkedTask() {
             store.start(taskID: last.id)
         } else {
-            alert("No tasks yet. Create one from the Tock menu (New Project… / New Task…).")
+            alert("No tasks yet. Create one from the Tock menu.")
         }
+        tick()
     }
 
-    @objc func startStopTask(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String, let uuid = UUID(uuidString: id) else { return }
-        store.toggle(taskID: uuid)
+    func startStopTask(id: UUID) {
+        store.toggle(taskID: id)
+        tick()
     }
 
-    @objc func stopRunning(_ sender: NSMenuItem) {
+    func stopRunning() {
         store.stop()
+        tick()
     }
 
-    @objc func finishRunning(_ sender: NSMenuItem) {
+    func finishRunning() {
         guard let task = store.runningTask() else { return }
         store.finish(taskID: task.id)
+        tick()
     }
 
-    @objc func resumeLast(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String, let uuid = UUID(uuidString: id) else { return }
-        store.start(taskID: uuid)
+    func resumeLast() {
+        guard let task = store.lastWorkedTask() else { return }
+        store.start(taskID: task.id)
+        tick()
     }
 
-    @objc func reopenTask(_ sender: NSMenuItem) {
+    // Compatibility selectors for menu-style actions and keyboard commands.
+    @objc func startStopTask(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String, let uuid = UUID(uuidString: id) else { return }
-        store.reopen(taskID: uuid)
+        startStopTask(id: uuid)
     }
+    @objc func stopRunning(_ sender: Any?) { stopRunning() }
+    @objc func finishRunning(_ sender: Any?) { finishRunning() }
+    @objc func resumeLast(_ sender: NSMenuItem) { resumeLast() }
 
     // MARK: - Windows & export
 
-    @objc func newProject(_ sender: NSMenuItem) {
-        let alert = NSAlert()
-        alert.messageText = "New Project"
-        alert.informativeText = "The hourly rate is used to compute earnings for this project's tasks."
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
-
-        let name = NSTextField(frame: NSRect(x: 0, y: 30, width: 240, height: 24))
-        name.placeholderString = "Project name"
-        let rate = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        rate.placeholderString = "Hourly rate (optional)"
-        let stack = NSStackView(views: [name, rate])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        alert.accessoryView = stack
-
-        if alert.runModal() == .alertFirstButtonReturn, !name.stringValue.trimmingCharacters(in: .whitespaces).isEmpty {
-            store.addProject(name: name.stringValue.trimmingCharacters(in: .whitespaces),
-                             hourlyRate: Double(rate.stringValue.replacingOccurrences(of: ",", with: ".")) ?? 0)
-        }
+    func presentNewProject() {
+        openManage(nil)
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .tockShowNewProject, object: nil) }
     }
 
-    @objc func newTask(_ sender: NSMenuItem) {
-        let alert = NSAlert()
-        alert.messageText = "New Task"
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
-
-        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 28, width: 240, height: 26))
-        popup.addItems(withTitles: store.data.projects.map(\.name))
-        let name = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        name.placeholderString = "Task name"
-        let stack = NSStackView(views: [popup, name])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        alert.accessoryView = stack
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            let trimmed = name.stringValue.trimmingCharacters(in: .whitespaces)
-            let index = popup.indexOfSelectedItem
-            if !trimmed.isEmpty, index >= 0, index < store.data.projects.count {
-                store.addTask(name: trimmed, projectID: store.data.projects[index].id)
-            }
-        }
+    func presentNewTask() {
+        openManage(nil)
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .tockShowNewTask, object: nil) }
     }
 
-    @objc func openManage(_ sender: NSMenuItem) {
-        if manageWindowController == nil {
-            manageWindowController = ManageWindowController()
-        }
+    @objc func newProject(_ sender: Any?) { presentNewProject() }
+    @objc func newTask(_ sender: Any?) { presentNewTask() }
+
+    @objc func openManage(_ sender: Any?) {
+        if manageWindowController == nil { manageWindowController = ManageWindowController() }
         manageWindowController?.show()
     }
 
-    @objc func exportCSV(_ sender: NSMenuItem) {
-        CSVExporter.export(store: store)
-    }
-
-    @objc func toggleOverlay(_ sender: NSMenuItem) {
-        overlay.toggle()
-    }
-
-    // MARK: - Helpers
+    @objc func exportCSV(_ sender: Any?) { CSVExporter.export(store: store) }
+    @objc func toggleOverlay(_ sender: Any?) { overlay.toggle() }
 
     func alert(_ message: String) {
         let alert = NSAlert()

@@ -1,17 +1,18 @@
 import AppKit
 import SwiftUI
 
-/// Tiny always-on-top, non-activating HUD showing the running task, elapsed
-/// time, and live earnings. Draggable; toggled from the menu bar.
+/// A compact, non-activating Console HUD. It is deliberately plain ink rather
+/// than a material panel so it remains legible over every desktop and Space.
 final class OverlayPanel: NSPanel {
-    static let size = NSSize(width: 250, height: 64)
+    static let size = NSSize(width: 320, height: 32)
+    static var sharedVisible = false
 
     init() {
         super.init(contentRect: NSRect(origin: .zero, size: Self.size),
-                   styleMask: [.borderless, .nonactivatingPanel],
-                   backing: .buffered, defer: false)
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
+        hasShadow = true
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isMovableByWindowBackground = true
@@ -24,16 +25,17 @@ final class OverlayPanel: NSPanel {
     private func positionAtTopRight() {
         guard let screen = NSScreen.main else { return }
         let visible = screen.visibleFrame
-        setFrameOrigin(NSPoint(x: visible.maxX - Self.size.width - 16,
-                               y: visible.maxY - Self.size.height - 8))
+        setFrameOrigin(NSPoint(x: visible.maxX - Self.size.width - 16, y: visible.maxY - Self.size.height - 8))
     }
 
     func toggle() {
         if isVisible {
             orderOut(nil)
+            Self.sharedVisible = false
         } else {
             positionAtTopRight()
             orderFrontRegardless()
+            Self.sharedVisible = true
         }
     }
 }
@@ -44,29 +46,20 @@ struct OverlayContentView: View {
             let store = Store.shared
             let running = store.runningTask()
             HStack(spacing: 10) {
-                Circle()
-                    .fill(running != nil ? Color.green : Color.secondary.opacity(0.5))
-                    .frame(width: 9, height: 9)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(running?.name ?? "Not tracking")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Text(running != nil
-                         ? "\(Format.duration(store.runningTaskElapsed(now: context.date))) · $\(Format.moneyString(store.runningEarnings(now: context.date)))"
-                         : "⌥⌘S to start")
-                        .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.primary)
-                }
+                Circle().fill(running == nil ? Console.idle : Console.coral).frame(width: 7, height: 7)
+                Text((running?.name ?? "NOT TRACKING").uppercased())
+                    .font(Console.mono(10)).tracking(0.6).foregroundStyle(Console.paper.opacity(0.6))
+                    .lineLimit(1)
                 Spacer(minLength: 0)
+                Text(running == nil
+                     ? "⌥⌘S to start"
+                     : "\(Format.duration(store.runningTaskElapsed(now: context.date))) · \(Console.money(store.runningEarnings(now: context.date)))")
+                    .font(Console.mono(12)).monospacedDigit().foregroundStyle(Console.paper)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .frame(width: OverlayPanel.size.width, height: OverlayPanel.size.height)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(.quaternary)
-            )
+            .background(Console.ink, in: RoundedRectangle(cornerRadius: 6))
+            .shadow(color: .black.opacity(0.2), radius: 9, y: 4)
         }
     }
 }

@@ -1,99 +1,286 @@
 import AppKit
+import SwiftUI
 
-/// Rebuilds the status bar menu every time it opens so times, earnings, and
-/// running state are always fresh.
-final class MenuBuilder: NSObject, NSMenuDelegate {
-    weak var target: AppDelegate?
-    private let store = Store.shared
+/// The Console dropdown: a transient custom popover rather than an NSMenu.
+final class MenuBuilder: NSObject, NSWindowDelegate {
+    private let panel = ConsolePopoverPanel()
+    private weak var target: AppDelegate?
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        build(into: menu)
+    func configure(target: AppDelegate) {
+        self.target = target
+        panel.delegate = self
+        let root = ConsolePopoverView(
+            close: { [weak self] in self?.panel.orderOut(nil) },
+            toggleTask: { [weak target] id in target?.startStopTask(id: id) },
+            stop: { [weak target] in target?.stopRunning() },
+            finish: { [weak target] in target?.finishRunning() },
+            resume: { [weak target] in target?.resumeLast() },
+            newTask: { [weak target] in target?.presentNewTask() },
+            manage: { [weak target] in target?.openManage(nil) },
+            export: { [weak target] in target?.exportCSV(nil) },
+            toggleHUD: { [weak target] in target?.toggleOverlay(nil) }
+        )
+        panel.contentView = NSHostingView(rootView: root)
     }
 
-    private func item(_ title: String, _ action: Selector?) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        item.target = target
-        return item
+    func toggle(relativeTo button: NSStatusBarButton) {
+        if panel.isVisible {
+            panel.orderOut(nil)
+            return
+        }
+        // An NSPanel is positioned in screen coordinates. This avoids the
+        // unreliable coordinate conversion NSPopover performs for status-bar
+        // buttons when its SwiftUI content has a dynamic height.
+        guard let statusWindow = button.window else { return }
+        let buttonRect = button.convert(button.bounds, to: nil)
+        let screenRect = statusWindow.convertToScreen(buttonRect)
+        let host = panel.contentView
+        host?.layoutSubtreeIfNeeded()
+        let fitting = host?.fittingSize ?? NSSize(width: 300, height: 460)
+        let size = NSSize(width: 300, height: max(120, fitting.height))
+        panel.setContentSize(size)
+        let screen = statusWindow.screen ?? NSScreen.main
+        let visible = screen?.visibleFrame ?? .zero
+        let x = min(max(visible.minX + 8, screenRect.maxX - size.width), visible.maxX - size.width - 8)
+        let y = max(visible.minY + 8, screenRect.minY - size.height - 4)
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        panel.makeKeyAndOrderFront(nil)
     }
 
-    private func disabled(_ title: String) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        return item
+    func windowDidResignKey(_ notification: Notification) {
+        panel.orderOut(nil)
+    }
+}
+
+private final class ConsolePopoverPanel: NSPanel {
+    init() {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 300, height: 400),
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        level = .popUpMenu
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     }
 
-    private func build(into menu: NSMenu) {
-        // Running / quick resume
-        if let task = store.runningTask() {
-            menu.addItem(disabled("\(task.name) — \(Format.duration(store.runningTaskElapsed())) · $\(Format.moneyString(store.runningEarnings()))"))
-            menu.addItem(item("Stop", #selector(AppDelegate.stopRunning(_:))))
-            menu.addItem(item("Finish", #selector(AppDelegate.finishRunning(_:))))
-        } else if let last = store.lastWorkedTask() {
-            let resume = item("Resume “\(last.name)”", #selector(AppDelegate.resumeLast(_:)))
-            resume.representedObject = last.id.uuidString
-            menu.addItem(resume)
-        }
-        menu.addItem(.separator())
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
 
-        // Active tasks per project
-        for project in store.data.projects {
-            let totals = store.totals(projectID: project.id)
-            menu.addItem(disabled("\(project.name) — \(Format.duration(totals.time)) · $\(Format.moneyString(totals.money))"))
-            let tasks = store.tasks(of: project.id).filter { !$0.isFinished }
-            if tasks.isEmpty {
-                menu.addItem(disabled("    No tasks yet"))
+private struct ConsolePopoverView: View {
+    let close: () -> Void
+    let toggleTask: (UUID) -> Void
+    let stop: () -> Void
+    let finish: () -> Void
+    let resume: () -> Void
+    let newTask: () -> Void
+    let manage: () -> Void
+    let export: () -> Void
+    let toggleHUD: () -> Void
+    @State private var eventMonitor: Any?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let store = Store.shared
+            VStack(spacing: 0) {
+                if let running = store.runningTask(), let project = store.project(of: running) {
+                    RunningCard(task: running, project: project, date: context.date, stop: perform(stop), finish: perform(finish))
+                } else {
+                    IdleCard(lastTask: store.lastWorkedTask(), resume: perform(resume))
+                }
+                ProjectsList(toggleTask: { id in let action = perform { toggleTask(id) }; action() })
+                Divider().overlay(Console.border)
+                VStack(spacing: 0) {
+                    PopoverActionRow(label: "new task", shortcut: "⌘N", action: perform(newTask))
+                    PopoverActionRow(label: "manage", shortcut: "⌘M", action: perform(manage))
+                    PopoverActionRow(label: "export csv", shortcut: "⌘E", action: perform(export))
+                    PopoverActionRow(label: "hud", shortcut: OverlayPanel.sharedVisible ? "[on]" : "[off]", accentShortcut: true, action: perform(toggleHUD))
+                }
+                .padding(.vertical, 4)
+                Divider().overlay(Console.border)
+                PopoverActionRow(label: "quit", shortcut: "⌘Q", muted: true) { NSApp.terminate(nil) }
+                    .padding(.vertical, 4)
             }
-            for task in tasks {
-                let isRunning = store.data.runningTaskID == task.id
-                let row = item("\(isRunning ? "⏸ " : "▶ ")\(task.name) — \(Format.duration(task.totalTime)) · $\(Format.moneyString(store.earnings(task: task)))",
-                               #selector(AppDelegate.startStopTask(_:)))
-                row.representedObject = task.id.uuidString
-                menu.addItem(row)
+            .frame(width: 300)
+            .background(Console.paper)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Console.ink, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .onAppear(perform: installKeyMonitor)
+        .onDisappear(perform: removeKeyMonitor)
+    }
+
+    private func perform(_ action: @escaping () -> Void) -> () -> Void {
+        // Run the store/window action before dismissing the transient popover.
+        // Dismissing first can cause AppKit to discard the click responder.
+        { action(); close() }
+    }
+
+    private func installKeyMonitor() {
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if let chars = event.charactersIgnoringModifiers, let number = Int(chars), (1...9).contains(number) {
+                let tasks = Store.shared.data.projects.flatMap { Store.shared.tasks(of: $0.id).filter { !$0.isFinished } }
+                if number <= tasks.count { toggleTask(tasks[number - 1].id) }
+                return nil
             }
-            menu.addItem(.separator())
-        }
-
-        // Finished tasks
-        let finished = store.data.tasks
-            .filter(\.isFinished)
-            .sorted { ($0.finishedAt ?? .distantPast) > ($1.finishedAt ?? .distantPast) }
-        if !finished.isEmpty {
-            let finishedItem = NSMenuItem(title: "Finished", action: nil, keyEquivalent: "")
-            let submenu = NSMenu()
-            for task in finished {
-                let projectName = store.project(of: task)?.name ?? "—"
-                let row = item("\(task.name) (\(projectName)) — \(Format.duration(task.totalTime)), finished \(Format.date(task.finishedAt ?? Date()))",
-                               #selector(AppDelegate.reopenTask(_:)))
-                row.representedObject = task.id.uuidString
-                submenu.addItem(row)
+            if flags == [.shift], event.charactersIgnoringModifiers?.lowercased() == "f" {
+                finish(); return nil
             }
-            let hint = NSMenuItem(title: "Click a task to reopen it", action: nil, keyEquivalent: "")
-            hint.isEnabled = false
-            submenu.addItem(hint)
-            finishedItem.submenu = submenu
-            menu.addItem(finishedItem)
+            if flags == [.command] {
+                switch event.charactersIgnoringModifiers?.lowercased() {
+                case "n": newTask(); return nil
+                case "m": manage(); return nil
+                case "e": export(); return nil
+                case "q": NSApp.terminate(nil); return nil
+                default: break
+                }
+            }
+            return event
         }
+    }
 
-        // Grand total
-        let grand = store.grandTotals()
-        menu.addItem(disabled("Total: \(Format.duration(grand.time)) · $\(Format.moneyString(grand.money))"))
-        menu.addItem(.separator())
+    private func removeKeyMonitor() {
+        if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
+        eventMonitor = nil
+    }
+}
 
-        menu.addItem(item("New Project…", #selector(AppDelegate.newProject(_:))))
-        menu.addItem(item("New Task…", #selector(AppDelegate.newTask(_:))))
-        menu.addItem(item("Manage Projects & Tasks…", #selector(AppDelegate.openManage(_:))))
-        menu.addItem(.separator())
-        menu.addItem(item("Export CSV…", #selector(AppDelegate.exportCSV(_:))))
+private struct RunningCard: View {
+    let task: Task
+    let project: Project
+    let date: Date
+    let stop: () -> Void
+    let finish: () -> Void
 
-        let overlayItem = item("Show Overlay", #selector(AppDelegate.toggleOverlay(_:)))
-        if let appDelegate = target, appDelegate.overlay.isVisible {
-            overlayItem.state = .on
+    var body: some View {
+        let store = Store.shared
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                HStack(spacing: 6) {
+                    Circle().fill(Console.coral).frame(width: 6, height: 6)
+                    ConsoleMicroLabel(text: "rec", color: Console.paper.opacity(0.55))
+                }
+                Spacer()
+                ConsoleMicroLabel(text: project.name, color: Console.paper.opacity(0.55))
+                    .lineLimit(1)
+            }
+            Text(task.name).font(Console.grotesk(14, weight: .medium)).padding(.top, 8)
+            HStack(alignment: .lastTextBaseline) {
+                Text(Format.duration(store.runningTaskElapsed(now: date)))
+                    .font(Console.mono(26)).monospacedDigit()
+                Spacer()
+                Text(Console.money(store.runningEarnings(now: date)))
+                    .font(Console.mono(14)).monospacedDigit().foregroundStyle(Console.paper.opacity(0.8))
+            }
+            .padding(.top, 4)
+            HStack(spacing: 6) {
+                RunningCardButton(title: "STOP", shortcut: "⌥⌘S", action: stop)
+                RunningCardButton(title: "FINISH", shortcut: "⇧F", action: finish)
+            }.padding(.top, 12)
         }
-        menu.addItem(overlayItem)
-        menu.addItem(.separator())
+        .foregroundStyle(Console.paper)
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Console.ink)
+    }
+}
 
-        let quit = NSMenuItem(title: "Quit Tock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        menu.addItem(quit)
+private struct RunningCardButton: View {
+    let title: String
+    let shortcut: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(title); Text(shortcut).opacity(0.5)
+            }.font(Console.mono(11)).frame(maxWidth: .infinity, minHeight: 26)
+        }
+        .buttonStyle(ConsoleOutlinedButton(foreground: Console.paper, border: Console.paper.opacity(0.4)))
+    }
+}
+
+private struct IdleCard: View {
+    let lastTask: Task?
+    let resume: () -> Void
+    var body: some View {
+        HStack {
+            ConsoleMicroLabel(text: "idle", color: Console.paper.opacity(0.55))
+            Spacer()
+            if let lastTask {
+                Button("RESUME \(lastTask.name.uppercased())  ⌥⌘S", action: resume)
+                    .font(Console.mono(11)).lineLimit(1)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .buttonStyle(ConsoleOutlinedButton(foreground: Console.paper, border: Console.paper.opacity(0.4)))
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Console.ink)
+    }
+}
+
+private struct ProjectsList: View {
+    let toggleTask: (UUID) -> Void
+    var body: some View {
+        let store = Store.shared
+        VStack(spacing: 0) {
+            ForEach(store.data.projects) { project in
+                let totals = store.totals(projectID: project.id)
+                HStack {
+                    ConsoleMicroLabel(text: project.name)
+                    Spacer()
+                    Text("\(Format.duration(totals.time)) \(Console.money(totals.money))")
+                        .font(Console.mono(10)).foregroundStyle(Console.tertiary).monospacedDigit()
+                }
+                .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 2)
+                let tasks = store.tasks(of: project.id).filter { !$0.isFinished }
+                if tasks.isEmpty {
+                    Text("— no tasks").font(Console.mono(11)).foregroundStyle(Console.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 40).padding(.vertical, 3)
+                } else {
+                    ForEach(tasks) { task in
+                        let index = store.data.projects.flatMap { store.tasks(of: $0.id).filter { !$0.isFinished } }.firstIndex(where: { $0.id == task.id })! + 1
+                        PopoverTaskRow(task: task, index: index, toggle: { toggleTask(task.id) })
+                    }
+                }
+            }
+        }.padding(.vertical, 4)
+    }
+}
+
+private struct PopoverTaskRow: View {
+    let task: Task
+    let index: Int
+    let toggle: () -> Void
+    var body: some View {
+        let store = Store.shared
+        let running = store.data.runningTaskID == task.id
+        Button(action: toggle) {
+            HStack(spacing: 10) {
+                ConsoleKeyBadge(text: index <= 9 ? "\(index)" : "")
+                Text(task.name).font(Console.grotesk(12, weight: running ? .semibold : .regular)).lineLimit(1)
+                Spacer()
+                Text(Format.duration(task.totalTime + (running ? store.runningElapsed() : 0)))
+                    .font(Console.mono(11)).foregroundStyle(Console.secondary).monospacedDigit()
+            }.padding(.horizontal, 14).frame(height: 26)
+        }
+        .buttonStyle(ConsoleRowButtonStyle(base: running ? Console.runningRow : .clear))
+        .foregroundStyle(Console.ink)
+    }
+}
+
+private struct PopoverActionRow: View {
+    let label: String
+    let shortcut: String
+    var accentShortcut = false
+    var muted = false
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack { Text(label); Spacer(); Text(shortcut).foregroundStyle(accentShortcut ? Console.ink : Console.muted) }
+                .font(Console.mono(11)).frame(height: 24).padding(.horizontal, 14)
+        }
+        .buttonStyle(ConsoleRowButtonStyle(base: .clear, textColor: muted ? Console.secondary : Console.ink))
     }
 }
