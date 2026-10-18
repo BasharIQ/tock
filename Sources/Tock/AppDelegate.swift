@@ -24,6 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert("The global keybind ⌥⌘S could not be registered — it may already be used by another app. You can still start/stop from the menu bar.")
         }
 
+        if let backup = store.backupURL {
+            alert("Tock couldn't read its data file, so it started fresh. The old file was kept at \(backup.path).")
+        }
+
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         tick()
     }
