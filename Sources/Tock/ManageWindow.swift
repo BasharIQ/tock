@@ -7,6 +7,8 @@ final class ManageWindowController {
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.titleVisibility = .hidden
+        window.toolbar = NSToolbar(identifier: "TockManage")
+        window.toolbarStyle = .unifiedCompact
         window.titlebarAppearsTransparent = true
         window.isOpaque = false
         window.appearance = NSAppearance(named: .aqua)
@@ -38,7 +40,7 @@ struct ManageView: View {
                     ConsoleMicroLabel(text: "tock / manage", color: Console.secondary)
                     Spacer()
                 }
-                .frame(height: 36)
+                .frame(height: 38)
                 .overlay(alignment: .bottom) { Rectangle().fill(Console.ink).frame(height: 1) }
 
                 HStack(spacing: 0) {
@@ -50,6 +52,7 @@ struct ManageView: View {
             .background(Console.paper)
             .foregroundStyle(Console.ink)
         }
+        .ignoresSafeArea()
         .frame(minWidth: 760, minHeight: 500)
         .onReceive(NotificationCenter.default.publisher(for: .tockShowNewProject)) { _ in sheet = .newProject }
         .onReceive(NotificationCenter.default.publisher(for: .tockShowNewTask)) { note in
@@ -172,10 +175,10 @@ struct ProjectDetailView: View {
                 Spacer(minLength: 8)
                 HStack(spacing: 4) {
                     Text("rate").foregroundStyle(Console.tertiary)
+                    Text(store.data.currencySymbol)
                     TextField("0", value: Binding(get: { project.hourlyRate }, set: { store.setRate(projectID: project.id, rate: $0) }), format: .number)
-                        .textFieldStyle(.plain).frame(width: 64)
-                    Text("/h").foregroundStyle(Console.tertiary)
-                }.font(Console.mono(11)).padding(.horizontal, 8).frame(height: 26)
+                        .textFieldStyle(.plain).frame(width: 52)
+                }.font(Console.mono(11)).padding(.horizontal, 8).frame(height: 26).fixedSize()
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Console.controlBorder, lineWidth: 1))
                 Button(action: showNewTask) {
                     HStack(spacing: 8) { Text("+ task"); Text("⌘N").opacity(0.5) }.font(Console.mono(11)).padding(.horizontal, 10).frame(height: 26)
@@ -214,9 +217,9 @@ struct ProjectDetailView: View {
 private struct TaskTableHeader: View {
     var body: some View {
         HStack(spacing: 10) {
-            Text("").frame(width: 20); Text("task").frame(maxWidth: .infinity, alignment: .leading)
-            Text("time").frame(width: 84, alignment: .trailing); Text("hrs").frame(width: 60, alignment: .trailing)
-            Text("amount").frame(width: 84, alignment: .trailing); Text("status").frame(width: 70, alignment: .leading)
+            Text("").frame(width: 20); Text("TASK").frame(maxWidth: .infinity, alignment: .leading)
+            Text("TIME").frame(width: 84, alignment: .trailing); Text("HRS").frame(width: 60, alignment: .trailing)
+            Text("AMOUNT").frame(width: 84, alignment: .trailing); Text("STATUS").frame(width: 70, alignment: .leading)
         }.font(Console.mono(10)).tracking(1.2).foregroundStyle(Console.tertiary)
             .padding(.horizontal, 16).frame(height: 29).overlay(alignment: .bottom) { Rectangle().fill(Console.border).frame(height: 1) }
     }
@@ -252,7 +255,7 @@ private struct ConsoleTaskRow: View {
                 Text(Format.duration(elapsed)).frame(width: 84, alignment: .trailing)
                 Text(String(format: "%.2f", Format.decimalHours(elapsed))).foregroundStyle(Console.secondary).frame(width: 60, alignment: .trailing)
                 Text(Console.money(store.earnings(task: task))).frame(width: 84, alignment: .trailing)
-                Text(task.isFinished ? "done" : (running ? "rec" : "open"))
+                Text(task.isFinished ? "DONE" : (running ? "REC" : "OPEN")).font(Console.mono(10)).tracking(1.2)
                     .foregroundStyle(running ? Console.coral : Console.tertiary).frame(width: 70, alignment: .leading)
             }
             .font(Console.mono(12)).monospacedDigit().padding(.horizontal, 16).frame(height: 32)
@@ -307,9 +310,10 @@ struct SessionsEditor: View {
                 let session = task.sessions[index]
                 HStack(spacing: 10) {
                     Text("└").foregroundStyle(Console.muted)
-                    DatePicker("", selection: Binding(get: { session.start }, set: { store.updateSession(taskID: task.id, index: index, start: $0, end: session.end) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
+                    Text(SessionTime.day(session.start)).frame(width: 46, alignment: .leading)
+                    SessionTimeField(date: session.start, day: session.start) { store.updateSession(taskID: task.id, index: index, start: $0, end: session.end) }
                     Text("→")
-                    DatePicker("", selection: Binding(get: { session.end }, set: { store.updateSession(taskID: task.id, index: index, start: session.start, end: $0) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
+                    SessionTimeField(date: session.end, day: session.start) { store.updateSession(taskID: task.id, index: index, start: session.start, end: $0) }
                     Spacer(); Text(Format.duration(session.duration)).foregroundStyle(Console.ink)
                     Button("del") { store.deleteSession(taskID: task.id, index: index) }.buttonStyle(.plain).foregroundStyle(Console.muted)
                 }.font(Console.mono(11)).frame(height: 22)
@@ -317,7 +321,8 @@ struct SessionsEditor: View {
             if store.data.runningTaskID == task.id, let start = store.data.runningStart {
                 HStack(spacing: 10) {
                     Text("└").foregroundStyle(Console.muted)
-                    Text(Format.dateTime(start))
+                    Text(SessionTime.day(start)).frame(width: 46, alignment: .leading)
+                    Text(SessionTime.time(start))
                     Text("→")
                     Text("now").foregroundStyle(Console.coral)
                     Spacer()
@@ -337,6 +342,72 @@ struct SessionsEditor: View {
     }
 }
 
+enum SessionTime {
+    static func day(_ date: Date) -> String { formatted(date, "MMMd") }
+    static func time(_ date: Date) -> String { formatted(date, "jmm") }
+    private static func formatted(_ date: Date, _ template: String) -> String {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate(template)
+        return f.string(from: date)
+    }
+}
+
+private struct SessionTimeField: View {
+    let date: Date
+    let day: Date
+    let set: (Date) -> Void
+    @State private var editing = false
+    @State private var draft = Date()
+
+    var body: some View {
+        Button { draft = date; editing = true } label: {
+            Text(Calendar.current.isDate(date, inSameDayAs: day) ? SessionTime.time(date) : "\(SessionTime.day(date)) \(SessionTime.time(date))")
+                .foregroundStyle(Console.ink)
+                .overlay(alignment: .bottom) { DashedUnderline().stroke(Console.controlBorder, style: StrokeStyle(lineWidth: 1, dash: [2, 2])).frame(height: 1).offset(y: 2) }
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $editing, arrowEdge: .bottom) {
+            SessionTimeEditor(draft: $draft, cancel: { editing = false }, save: { set(draft); editing = false })
+        }
+    }
+}
+
+struct SessionTimeEditor: View {
+    @Binding var draft: Date
+    let cancel: () -> Void
+    let save: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            DatePicker("", selection: $draft, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden()
+            HStack(spacing: 8) {
+                Text("time").foregroundStyle(Console.tertiary)
+                DatePicker("", selection: $draft, displayedComponents: .hourAndMinute).datePickerStyle(.field).labelsHidden()
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button(action: cancel) { HStack(spacing: 6) { Text("cancel"); Text("esc").opacity(0.5) } }
+                    .buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
+                Button(action: save) { HStack(spacing: 6) { Text("set"); Text("↵").opacity(0.5) }.padding(.horizontal, 10).frame(height: 26) }
+                    .buttonStyle(.plain).foregroundStyle(Console.paper).background(Console.ink, in: RoundedRectangle(cornerRadius: 4))
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .font(Console.mono(11)).foregroundStyle(Console.ink)
+        .fixedSize()
+        .padding(12).background(Console.paper).environment(\.colorScheme, .light)
+    }
+}
+
+private struct DashedUnderline: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
 struct NewProjectSheet: View {
     let created: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -351,15 +422,16 @@ struct NewProjectSheet: View {
     var body: some View {
         ConsoleSheet(title: "new project") {
             ConsoleField(label: "name", text: $name, placeholder: "project name")
-            HStack(spacing: 10) {
-                HStack(spacing: 8) { Text("rate").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading); Text(Store.shared.data.currencySymbol).foregroundStyle(Console.tertiary); TextField("0", text: $rate).textFieldStyle(.plain).frame(width: 70); Text("/h").foregroundStyle(Console.tertiary) }
+            HStack(spacing: 8) {
+                Text("rate").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading)
+                HStack(spacing: 6) { Text(Store.shared.data.currencySymbol).foregroundStyle(Console.tertiary); TextField("0", text: $rate).textFieldStyle(.plain).frame(width: 56); Text("/h").foregroundStyle(Console.tertiary) }
                     .font(Console.mono(12)).padding(.horizontal, 8).frame(height: 28).fixedSize()
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(parsedRate == nil ? Console.ink : Console.controlBorder, lineWidth: 1))
                 if parsedRate == nil { Text("enter a number").font(Console.mono(11)).foregroundStyle(Console.tertiary) }
             }
         } buttons: {
-            Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
-            Button("create  ↵") { created(Store.shared.addProject(name: trimmedName, hourlyRate: parsedRate ?? 0).id); dismiss() }
+            Button { dismiss() } label: { HStack(spacing: 6) { Text("cancel"); Text("esc").opacity(0.5) } }.buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
+            Button { created(Store.shared.addProject(name: trimmedName, hourlyRate: parsedRate ?? 0).id); dismiss() } label: { HStack(spacing: 6) { Text("create"); Text("↵").opacity(0.5) } }
                 .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4))
                 .disabled(trimmedName.isEmpty || parsedRate == nil).opacity(trimmedName.isEmpty || parsedRate == nil ? 0.4 : 1)
                 .keyboardShortcut(.defaultAction)
@@ -379,10 +451,10 @@ struct NewTaskSheet: View {
             HStack(spacing: 8) {
                 Text("in").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading)
                 Picker("", selection: $projectID) { ForEach(projects) { Text($0.name).tag($0.id) } }.labelsHidden()
-            }.font(Console.mono(12)).padding(.horizontal, 8)
+            }.font(Console.mono(12))
         } buttons: {
-            Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
-            Button("create  ↵") { Store.shared.addTask(name: name.trimmingCharacters(in: .whitespaces), projectID: projectID); created(projectID); dismiss() }
+            Button { dismiss() } label: { HStack(spacing: 6) { Text("cancel"); Text("esc").opacity(0.5) } }.buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
+            Button { Store.shared.addTask(name: name.trimmingCharacters(in: .whitespaces), projectID: projectID); created(projectID); dismiss() } label: { HStack(spacing: 6) { Text("create"); Text("↵").opacity(0.5) } }
                 .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4))
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).opacity(name.trimmingCharacters(in: .whitespaces).isEmpty ? 0.4 : 1)
                 .keyboardShortcut(.defaultAction)
@@ -396,5 +468,11 @@ private struct ConsoleSheet<Fields: View, Actions: View>: View {
 }
 private struct ConsoleField: View {
     let label: String; @Binding var text: String; let placeholder: String
-    var body: some View { HStack(spacing: 8) { Text(label).foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading); TextField(placeholder, text: $text).textFieldStyle(.plain) }.font(Console.mono(12)).padding(.horizontal, 8).frame(height: 28).overlay(RoundedRectangle(cornerRadius: 4).stroke(Console.controlBorder, lineWidth: 1)) }
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(label).foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading)
+            TextField(placeholder, text: $text).textFieldStyle(.plain).padding(.horizontal, 8).frame(height: 28)
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Console.controlBorder, lineWidth: 1))
+        }.font(Console.mono(12))
+    }
 }
