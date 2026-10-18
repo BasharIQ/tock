@@ -115,7 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func presentNewTask() {
         openManage(nil)
-        DispatchQueue.main.async { NotificationCenter.default.post(name: .tockShowNewTask, object: nil) }
+        let projectID = (store.runningTask() ?? store.lastWorkedTask())?.projectID
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .tockShowNewTask, object: projectID) }
     }
 
     @objc func newProject(_ sender: Any?) { presentNewProject() }

@@ -16,6 +16,7 @@ final class MenuBuilder: NSObject, NSWindowDelegate {
             finish: { [weak target] in target?.finishRunning() },
             resume: { [weak target] in target?.resumeLast() },
             newTask: { [weak target] in target?.presentNewTask() },
+            newProject: { [weak target] in target?.presentNewProject() },
             manage: { [weak target] in target?.openManage(nil) },
             export: { [weak target] in target?.exportCSV(nil) },
             toggleHUD: { [weak target] in target?.toggleOverlay(nil) }
@@ -76,6 +77,7 @@ private struct ConsolePopoverView: View {
     let finish: () -> Void
     let resume: () -> Void
     let newTask: () -> Void
+    let newProject: () -> Void
     let manage: () -> Void
     let export: () -> Void
     let toggleHUD: () -> Void
@@ -94,6 +96,7 @@ private struct ConsolePopoverView: View {
                 Divider().overlay(Console.border)
                 VStack(spacing: 0) {
                     PopoverActionRow(label: "new task", shortcut: "⌘N", action: perform(newTask))
+                    PopoverActionRow(label: "new project", shortcut: "⇧⌘N", action: perform(newProject))
                     PopoverActionRow(label: "manage", shortcut: "⌘M", action: perform(manage))
                     PopoverActionRow(label: "export csv", shortcut: "⌘E", action: perform(export))
                     PopoverActionRow(label: "hud", shortcut: OverlayPanel.sharedVisible ? "[on]" : "[off]", accentShortcut: true, action: perform(toggleHUD))
@@ -129,6 +132,9 @@ private struct ConsolePopoverView: View {
             }
             if flags == [.shift], event.charactersIgnoringModifiers?.lowercased() == "f" {
                 finish(); return nil
+            }
+            if flags == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "n" {
+                newProject(); return nil
             }
             if flags == [.command] {
                 switch event.charactersIgnoringModifiers?.lowercased() {

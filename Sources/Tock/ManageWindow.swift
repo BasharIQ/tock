@@ -29,6 +29,7 @@ struct ManageView: View {
     @State private var selectedProjectID: UUID?
     @State private var showNewProject = false
     @State private var showNewTask = false
+    @State private var projectToDelete: Project?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -54,10 +55,21 @@ struct ManageView: View {
         .onAppear { if selectedProjectID == nil { selectedProjectID = data.projects.first?.id } }
         .onReceive(NotificationCenter.default.publisher(for: Store.changedNotification)) { _ in refresh() }
         .onReceive(NotificationCenter.default.publisher(for: .tockShowNewProject)) { _ in showNewProject = true }
-        .onReceive(NotificationCenter.default.publisher(for: .tockShowNewTask)) { _ in showNewTask = true }
+        .onReceive(NotificationCenter.default.publisher(for: .tockShowNewTask)) { note in
+            if let id = note.object as? UUID { selectedProjectID = id }
+            showNewTask = true
+        }
         .sheet(isPresented: $showNewProject) { NewProjectSheet() }
         .sheet(isPresented: $showNewTask) {
-            if let project = selectedProject ?? data.projects.first { NewTaskSheet(project: project) }
+            if let project = selectedProject ?? data.projects.first {
+                NewTaskSheet(projects: data.projects, projectID: project.id) { selectedProjectID = $0 }
+            }
+        }
+        .alert("Delete \"\(projectToDelete?.name ?? "")\"?", isPresented: Binding(get: { projectToDelete != nil }, set: { if !$0 { projectToDelete = nil } })) {
+            Button("Delete", role: .destructive) { if let project = projectToDelete { Store.shared.deleteProject(id: project.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its tasks and all their tracked time will be deleted too.")
         }
     }
 
@@ -65,7 +77,8 @@ struct ManageView: View {
         VStack(alignment: .leading, spacing: 0) {
             ConsoleMicroLabel(text: "projects").padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
             ForEach(data.projects) { project in
-                ProjectSidebarRow(project: project, selected: selectedProjectID == project.id) {
+                ProjectSidebarRow(project: project, selected: selectedProjectID == project.id,
+                                  delete: data.projects.count > 1 ? { projectToDelete = project } : nil) {
                     selectedProjectID = project.id
                 }
             }
@@ -109,6 +122,7 @@ struct ManageView: View {
 private struct ProjectSidebarRow: View {
     let project: Project
     let selected: Bool
+    let delete: (() -> Void)?
     let select: () -> Void
     @State private var editing = false
     @State private var name = ""
@@ -130,6 +144,10 @@ private struct ProjectSidebarRow: View {
         .foregroundStyle(selected ? Console.paper : Console.ink)
         .background(selected ? Console.ink : .clear)
         .contentShape(Rectangle()).onTapGesture { select() }
+        .contextMenu {
+            Button("Rename") { name = project.name; editing = true }
+            Button("Delete", role: .destructive) { delete?() }.disabled(delete == nil)
+        }
         .onChange(of: editing) { newValue in if !newValue { commit() } }
     }
     private func commit() { if !name.trimmingCharacters(in: .whitespaces).isEmpty { Store.shared.renameProject(id: project.id, name: name.trimmingCharacters(in: .whitespaces)) }; editing = false }
@@ -283,13 +301,21 @@ struct NewProjectSheet: View {
 }
 
 struct NewTaskSheet: View {
-    let project: Project
+    let projects: [Project]
+    @State var projectID: UUID
+    let created: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     var body: some View {
-        ConsoleSheet(title: "new task in \"\(project.name)\"") { ConsoleField(label: "name", text: $name, placeholder: "task name") } buttons: {
+        ConsoleSheet(title: "new task") {
+            ConsoleField(label: "name", text: $name, placeholder: "task name")
+            HStack(spacing: 8) {
+                Text("in").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading)
+                Picker("", selection: $projectID) { ForEach(projects) { Text($0.name).tag($0.id) } }.labelsHidden()
+            }.font(Console.mono(12)).padding(.horizontal, 8)
+        } buttons: {
             Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton()).frame(height: 26)
-            Button("create  ↵") { Store.shared.addTask(name: name.trimmingCharacters(in: .whitespaces), projectID: project.id); dismiss() }
+            Button("create  ↵") { Store.shared.addTask(name: name.trimmingCharacters(in: .whitespaces), projectID: projectID); created(projectID); dismiss() }
                 .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
