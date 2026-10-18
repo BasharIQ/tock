@@ -57,6 +57,11 @@ elif [ -f "logo.png" ]; then
     echo "Bundled logo.png (from repo root)"
 fi
 
+if [ -d "Sources/Tock/Resources/Fonts" ]; then
+    cp -R "Sources/Tock/Resources/Fonts" "$APP/Contents/Resources/Fonts"
+    echo "Bundled fonts"
+fi
+
 # Optional icon: drop your AppIcon.icns into scripts/ (or Resources/) to bundle it.
 ICONSRC=""
 for candidate in scripts/AppIcon.icns Resources/AppIcon.icns; do

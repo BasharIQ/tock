@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var timer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Console.registerFonts()
         if let logo = AppIcon.logo { NSApp.applicationIconImage = logo }
         NSApp.mainMenu = makeMainMenu()
 
@@ -69,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func statusPill(title: String, running: Bool) -> NSImage {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        let font = Console.monoNSFont(12)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(calibratedWhite: 0.957, alpha: 1)]
         let textSize = (title as NSString).size(withAttributes: attributes)
         let size = NSSize(width: ceil(textSize.width) + 30, height: 22)

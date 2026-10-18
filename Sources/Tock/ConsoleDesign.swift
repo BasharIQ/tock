@@ -15,12 +15,27 @@ enum Console {
     static let coral = Color(hex: 0xFF5A48)
     static let idle = Color(hex: 0xA19E96)
 
+    private static let hasMono = NSFont(name: "SpaceMono-Regular", size: 12) != nil
+    private static let hasGrotesk = NSFontManager.shared.availableMembers(ofFontFamily: "Space Grotesk") != nil
+
     static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+        hasMono ? .custom("Space Mono", size: size).weight(weight) : .system(size: size, weight: weight, design: .monospaced)
     }
 
     static func grotesk(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight)
+        hasGrotesk ? .custom("Space Grotesk", size: size).weight(weight) : .system(size: size, weight: weight)
+    }
+
+    static func monoNSFont(_ size: CGFloat) -> NSFont {
+        NSFont(name: "SpaceMono-Regular", size: size) ?? .monospacedDigitSystemFont(ofSize: size, weight: .regular)
+    }
+
+    static func registerFonts() {
+        var urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? []
+        #if SWIFT_PACKAGE
+            if urls.isEmpty { urls = Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] }
+        #endif
+        for url in urls { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
     }
 
     static func money(_ value: Double) -> String { Store.shared.data.currencySymbol + Format.moneyString(value) }
