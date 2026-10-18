@@ -9,6 +9,7 @@ final class ManageWindowController {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isOpaque = false
+        window.appearance = NSAppearance(named: .aqua)
         window.backgroundColor = NSColor(calibratedWhite: 0.957, alpha: 1)
         window.minSize = NSSize(width: 760, height: 500)
         window.contentView = NSHostingView(rootView: ManageView())
@@ -242,10 +243,10 @@ struct SessionsEditor: View {
             ForEach(task.sessions.indices, id: \.self) { index in
                 let session = task.sessions[index]
                 HStack(spacing: 10) {
-                    Text("└").foregroundStyle(Console.muted); Text(shortDate(session.start)).frame(width: 46, alignment: .leading)
-                    DatePicker("", selection: Binding(get: { session.start }, set: { Store.shared.updateSession(taskID: task.id, index: index, start: $0, end: session.end) }), displayedComponents: .hourAndMinute).labelsHidden()
+                    Text("└").foregroundStyle(Console.muted)
+                    DatePicker("", selection: Binding(get: { session.start }, set: { Store.shared.updateSession(taskID: task.id, index: index, start: $0, end: session.end) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
                     Text("→")
-                    DatePicker("", selection: Binding(get: { session.end }, set: { Store.shared.updateSession(taskID: task.id, index: index, start: session.start, end: $0) }), displayedComponents: .hourAndMinute).labelsHidden()
+                    DatePicker("", selection: Binding(get: { session.end }, set: { Store.shared.updateSession(taskID: task.id, index: index, start: session.start, end: $0) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
                     Spacer(); Text(Format.duration(session.duration)).foregroundStyle(Console.ink)
                     Button("del") { Store.shared.deleteSession(taskID: task.id, index: index) }.buttonStyle(.plain).foregroundStyle(Console.muted)
                 }.font(Console.mono(11)).frame(height: 22)
@@ -257,7 +258,6 @@ struct SessionsEditor: View {
         .padding(.top, 4).padding(.leading, 46).padding(.trailing, 16).padding(.bottom, 10)
         .foregroundStyle(Console.secondary)
     }
-    private func shortDate(_ date: Date) -> String { let f = DateFormatter(); f.dateFormat = "MMM d"; return f.string(from: date) }
 }
 
 struct NewProjectSheet: View {
