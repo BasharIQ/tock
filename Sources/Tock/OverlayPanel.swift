@@ -5,6 +5,7 @@ import SwiftUI
 /// than a material panel so it remains legible over every desktop and Space.
 final class OverlayPanel: NSPanel {
     static let size = NSSize(width: 320, height: 32)
+    static let visibleKey = "TockHUDVisible"
     static var sharedVisible = false
 
     init() {
@@ -19,8 +20,11 @@ final class OverlayPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         contentView = NSHostingView(rootView: OverlayContentView())
-        positionAtTopRight()
+        if !setFrameUsingName("TockHUD") || !isOnScreen { positionAtTopRight() }
+        setFrameAutosaveName("TockHUD")
     }
+
+    private var isOnScreen: Bool { NSScreen.screens.contains { $0.visibleFrame.intersects(frame) } }
 
     private func positionAtTopRight() {
         guard let screen = NSScreen.main else { return }
@@ -33,10 +37,11 @@ final class OverlayPanel: NSPanel {
             orderOut(nil)
             Self.sharedVisible = false
         } else {
-            positionAtTopRight()
+            if !isOnScreen { positionAtTopRight() }
             orderFrontRegardless()
             Self.sharedVisible = true
         }
+        UserDefaults.standard.set(Self.sharedVisible, forKey: Self.visibleKey)
     }
 }
 

@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.toolTip = "Tock — ⌥⌘S to start/stop"
         }
         menuBuilder.configure(target: self)
+        if UserDefaults.standard.bool(forKey: OverlayPanel.visibleKey) { overlay.toggle() }
 
         if !HotKeyCenter.shared.register(handler: { [weak self] in self?.toggleRunningShortcut() }) {
             alert("The global keybind ⌥⌘S could not be registered — it may already be used by another app. You can still start/stop from the menu bar.")
