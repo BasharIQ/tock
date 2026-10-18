@@ -20,10 +20,11 @@ Tock lives in your macOS menu bar. Start a task, watch the timer (and your money
 - **Stop vs Finish.** *Stop* pauses a task (resumable anytime). *Finish* stamps the completion date and moves the task to a Finished section.
 - **Global keybind `⌥⌘S`** — start/stop from anywhere, no window focus needed.
 - **Floating overlay HUD** — a tiny always-on-top panel with the task name, elapsed time, and live earnings. Draggable, toggleable from the menu.
-- **Live earnings** — the menu bar shows elapsed time × your project's hourly rate while you work, plus per-project and grand totals.
-- **Forgot-to-stop protection** — edit any session's start/end times in the Manage window.
+- **Live earnings** — the menu bar shows elapsed time and earnings while you work. The dropdown shows per-project totals and the Manage window shows the all-time total, all including the running session.
+- **Forgot-to-stop protection** — edit any session's start and end date and time in the Manage window, overnight sessions included.
+- **Any currency** — set the symbol (or clear it) in the Manage sidebar.
 - **CSV export** — one file with every task, ready for bookkeeping or pasting into an invoice.
-- **100% local** — data is plain JSON at `~/Library/Application Support/Tock/store.json`. The timer even survives a relaunch mid-session.
+- **100% local** — data is plain JSON at `~/Library/Application Support/Tock/store.json`. The timer even survives a relaunch mid-session. If the file can't be read, Tock keeps it as `store.unreadable-<timestamp>.json` and tells you before starting fresh.
 
 ## CSV format
 
@@ -31,16 +32,18 @@ Tock lives in your macOS menu bar. Start a task, watch the timer (and your money
 |---|---|
 | `Project` | Project name |
 | `Task` | Task name |
-| `Started` | First session start (`yyyy-MM-dd HH:mm`) |
+| `Started` | Earliest session start (`yyyy-MM-dd HH:mm`) |
 | `Date Finished` | When you clicked **Finish** (empty if unfinished) |
 | `Time Taken` | Total time, `h:mm:ss` |
-| `Hours` | Decimal hours (2 dp) |
+| `Hours` | Decimal hours (2 dp), the billed quantity |
 | `Rate` | Project hourly rate |
-| `Amount` | Hours × rate (2 dp) |
+| `Amount` | Hours × Rate, so every row multiplies out |
+
+The session that is running when you export is included.
 
 ## Build from source
 
-Requires macOS 13+ and Xcode command line tools (`xcode-select --install`).
+Requires macOS 13+ and Xcode. The Command Line Tools alone lack SwiftUI's macro plugins. `build_app.sh` uses `/Applications/Xcode.app` automatically. For `swift test`, run `sudo xcode-select -s /Applications/Xcode.app` once, or prefix the command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 ```bash
 git clone https://github.com/<you>/tock.git
@@ -64,21 +67,20 @@ xattr -cr /Applications/Tock.app
 
 ### App icon
 
-No icon ships in the repo yet. Drop your `AppIcon.icns` into `scripts/` and run `./scripts/build_app.sh` — it gets bundled automatically.
+The app icon and menu logo are generated from `logo.png`. After changing it, run `./scripts/make_icon.sh`, then `./scripts/build_app.sh`.
 
 ## Usage
 
-1. Click the ⏱ in the menu bar → **New Project…** (set a name + hourly rate)
-2. **New Task…** → click a task in the menu to start tracking
-3. `⌥⌘S` anywhere to start/stop; **Finish** from the menu when done
-4. **Export CSV…** when it's time to bill
+1. Click **Tock** in the menu bar → **new project** (`⇧⌘N`, set a name + hourly rate)
+2. **new task** (`⌘N`) and pick its project → click a task, or press its number, to start tracking
+3. `⌥⌘S` anywhere to start/stop; **Finish** (`⇧F`) from the dropdown when done
+4. **export csv** (`⌘E`) when it's time to bill
 
 ## Roadmap
 
 - [ ] Configurable global hotkey
 - [ ] Idle detection ("you've been idle 20 min — keep counting?")
 - [ ] Billing rounding rules (15-min increments, round up, …)
-- [ ] Currency symbol setting
 
 ## License
 
