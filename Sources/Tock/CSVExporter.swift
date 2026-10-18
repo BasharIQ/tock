@@ -10,6 +10,7 @@ enum CSVExporter {
         stamp.dateFormat = "yyyyMMdd-HHmm"
         panel.nameFieldStringValue = "tock-\(stamp.string(from: Date())).csv"
 
+        NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try makeCSV(data: store.data).write(to: url, atomically: true, encoding: .utf8)

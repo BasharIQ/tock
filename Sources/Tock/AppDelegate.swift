@@ -159,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "Tock"
         alert.informativeText = message
+        NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
     }
 }
