@@ -287,7 +287,7 @@ struct NewProjectSheet: View {
             HStack(spacing: 8) { Text("rate").foregroundStyle(Console.tertiary).frame(width: 40, alignment: .leading); Text(Store.shared.data.currencySymbol).foregroundStyle(Console.tertiary); TextField("0", text: $rate).textFieldStyle(.plain).frame(width: 60); Text("/h").foregroundStyle(Console.tertiary) }
                 .font(Console.mono(12)).padding(.horizontal, 8).frame(width: 150, height: 28).overlay(RoundedRectangle(cornerRadius: 4).stroke(Console.controlBorder, lineWidth: 1))
         } buttons: {
-            Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton()).frame(height: 26).keyboardShortcut(.cancelAction)
+            Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
             Button("create  ↵") { Store.shared.addProject(name: name.trimmingCharacters(in: .whitespaces), hourlyRate: Double(rate.replacingOccurrences(of: ",", with: ".")) ?? 0); dismiss() }
                 .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 .keyboardShortcut(.defaultAction)
@@ -309,7 +309,7 @@ struct NewTaskSheet: View {
                 Picker("", selection: $projectID) { ForEach(projects) { Text($0.name).tag($0.id) } }.labelsHidden()
             }.font(Console.mono(12)).padding(.horizontal, 8)
         } buttons: {
-            Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton()).frame(height: 26).keyboardShortcut(.cancelAction)
+            Button("cancel  esc") { dismiss() }.buttonStyle(ConsoleOutlinedButton(height: 26)).keyboardShortcut(.cancelAction)
             Button("create  ↵") { Store.shared.addTask(name: name.trimmingCharacters(in: .whitespaces), projectID: projectID); created(projectID); dismiss() }
                 .buttonStyle(.plain).foregroundStyle(Console.paper).padding(.horizontal, 10).frame(height: 26).background(Console.ink, in: RoundedRectangle(cornerRadius: 4)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 .keyboardShortcut(.defaultAction)

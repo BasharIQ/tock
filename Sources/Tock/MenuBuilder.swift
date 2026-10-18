@@ -238,7 +238,6 @@ private struct IdleCard: View {
             if let lastTask {
                 Button("RESUME \(lastTask.name.uppercased())  ⌥⌘S", action: resume)
                     .font(Console.mono(11)).lineLimit(1)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
                     .buttonStyle(ConsoleOutlinedButton(foreground: Console.paper, border: Console.paper.opacity(0.4)))
             }
         }

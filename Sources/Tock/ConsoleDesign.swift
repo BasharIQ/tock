@@ -64,9 +64,12 @@ struct ConsoleKeyBadge: View {
 struct ConsoleOutlinedButton: ButtonStyle {
     var foreground: Color = Console.ink
     var border: Color = Console.controlBorder
+    var height: CGFloat = 22
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .padding(.horizontal, 10)
+            .frame(minHeight: height)
             .foregroundStyle(foreground)
             .background(configuration.isPressed ? Console.hoverRow : .clear)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(border, lineWidth: 1))
