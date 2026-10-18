@@ -82,11 +82,11 @@ private struct ConsolePopoverView: View {
     let manage: () -> Void
     let export: () -> Void
     let toggleHUD: () -> Void
+    @ObservedObject private var store = Store.shared
     @State private var eventMonitor: Any?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let store = Store.shared
             VStack(spacing: 0) {
                 if let running = store.runningTask(), let project = store.project(of: running) {
                     RunningCard(task: running, project: project, date: context.date, stop: perform(stop), finish: perform(finish))

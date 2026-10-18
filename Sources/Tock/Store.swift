@@ -1,8 +1,9 @@
+import Combine
 import Foundation
 
 /// Single source of truth. All mutations go through here and end in a save +
 /// a change notification that the menu, overlay, and Manage window observe.
-final class Store {
+final class Store: ObservableObject {
     static let changedNotification = Notification.Name("TockStoreChanged")
 
     static let shared = Store()
@@ -252,6 +253,7 @@ final class Store {
         } catch {
             NSLog("Tock: failed to save store: \(error)")
         }
+        objectWillChange.send()
         NotificationCenter.default.post(name: Self.changedNotification, object: nil)
     }
 }

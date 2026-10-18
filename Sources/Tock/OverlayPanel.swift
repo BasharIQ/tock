@@ -41,9 +41,10 @@ final class OverlayPanel: NSPanel {
 }
 
 struct OverlayContentView: View {
+    @ObservedObject private var store = Store.shared
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let store = Store.shared
             let running = store.runningTask()
             HStack(spacing: 10) {
                 Circle().fill(running == nil ? Console.idle : Console.coral).frame(width: 7, height: 7)

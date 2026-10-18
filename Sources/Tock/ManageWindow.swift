@@ -25,7 +25,7 @@ final class ManageWindowController {
 }
 
 struct ManageView: View {
-    @State private var data = Store.shared.data
+    @ObservedObject private var store = Store.shared
     @State private var selectedProjectID: UUID?
     @State private var showNewProject = false
     @State private var showNewTask = false
@@ -52,8 +52,6 @@ struct ManageView: View {
             .foregroundStyle(Console.ink)
         }
         .frame(minWidth: 760, minHeight: 500)
-        .onAppear { if selectedProjectID == nil { selectedProjectID = data.projects.first?.id } }
-        .onReceive(NotificationCenter.default.publisher(for: Store.changedNotification)) { _ in refresh() }
         .onReceive(NotificationCenter.default.publisher(for: .tockShowNewProject)) { _ in showNewProject = true }
         .onReceive(NotificationCenter.default.publisher(for: .tockShowNewTask)) { note in
             if let id = note.object as? UUID { selectedProjectID = id }
@@ -61,7 +59,7 @@ struct ManageView: View {
         }
         .sheet(isPresented: $showNewProject) { NewProjectSheet() }
         .sheet(isPresented: $showNewTask) {
-            if let project = selectedProject ?? data.projects.first {
+            if let project = selectedProject {
                 NewTaskSheet(projects: data.projects, projectID: project.id) { selectedProjectID = $0 }
             }
         }
@@ -77,7 +75,7 @@ struct ManageView: View {
         VStack(alignment: .leading, spacing: 0) {
             ConsoleMicroLabel(text: "projects").padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
             ForEach(data.projects) { project in
-                ProjectSidebarRow(project: project, selected: selectedProjectID == project.id,
+                ProjectSidebarRow(project: project, selected: selectedProject?.id == project.id,
                                   delete: data.projects.count > 1 ? { projectToDelete = project } : nil) {
                     selectedProjectID = project.id
                 }
@@ -89,12 +87,12 @@ struct ManageView: View {
             Spacer()
             VStack(alignment: .leading, spacing: 2) {
                 ConsoleMicroLabel(text: "all time")
-                let totals = Store.shared.grandTotals()
+                let totals = store.grandTotals()
                 Text(Format.duration(totals.time)).font(Console.mono(11)).monospacedDigit()
                 Text(Console.money(totals.money)).font(Console.mono(11)).monospacedDigit()
                 HStack(spacing: 6) {
                     ConsoleMicroLabel(text: "currency")
-                    TextField("none", text: Binding(get: { Store.shared.data.currencySymbol }, set: { Store.shared.setCurrencySymbol($0) }))
+                    TextField("none", text: Binding(get: { store.data.currencySymbol }, set: { store.setCurrencySymbol($0) }))
                         .textFieldStyle(.plain).font(Console.mono(11)).frame(width: 40)
                 }.padding(.top, 8)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(12).overlay(alignment: .top) { Rectangle().fill(Console.border).frame(height: 1) }
@@ -110,13 +108,8 @@ struct ManageView: View {
         }
     }
 
-    private var selectedProject: Project? { data.projects.first { $0.id == selectedProjectID } }
-    private func refresh() {
-        data = Store.shared.data
-        if selectedProjectID == nil || !data.projects.contains(where: { $0.id == selectedProjectID }) {
-            selectedProjectID = data.projects.first?.id
-        }
-    }
+    private var data: StoreData { store.data }
+    private var selectedProject: Project? { data.projects.first { $0.id == selectedProjectID } ?? data.projects.first }
 }
 
 private struct ProjectSidebarRow: View {

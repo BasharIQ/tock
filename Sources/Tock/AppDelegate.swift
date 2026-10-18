@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert("Tock couldn't read its data file, so it started fresh. The old file was kept at \(backup.path).")
         }
 
+        NotificationCenter.default.addObserver(forName: Store.changedNotification, object: nil, queue: .main) { [weak self] _ in self?.tick() }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         tick()
     }
@@ -97,29 +98,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             alert("No tasks yet. Create one from the Tock menu.")
         }
-        tick()
     }
 
     func startStopTask(id: UUID) {
         store.toggle(taskID: id)
-        tick()
     }
 
     func stopRunning() {
         store.stop()
-        tick()
     }
 
     func finishRunning() {
         guard let task = store.runningTask() else { return }
         store.finish(taskID: task.id)
-        tick()
     }
 
     func resumeLast() {
         guard let task = store.lastWorkedTask() else { return }
         store.start(taskID: task.id)
-        tick()
     }
 
     // Compatibility selectors for menu-style actions and keyboard commands.
