@@ -45,6 +45,7 @@ struct ConsoleMicroLabel: View {
             .font(Console.mono(10))
             .tracking(1.2)
             .foregroundStyle(color)
+            .lineLimit(1)
     }
 }
 
@@ -56,7 +57,7 @@ struct ConsoleKeyBadge: View {
             .font(Console.mono(10))
             .foregroundStyle(Console.tertiary)
             .frame(width: 16, height: 16)
-            .overlay(RoundedRectangle(cornerRadius: 3).stroke(Console.controlBorder, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(text.isEmpty ? .clear : Console.controlBorder, lineWidth: 1))
     }
 }
 

@@ -6,6 +6,7 @@ import SwiftUI
 final class MenuBuilder: NSObject, NSWindowDelegate {
     private let panel = ConsolePopoverPanel()
     private weak var target: AppDelegate?
+    private var anchorTop: CGFloat?
 
     func configure(target: AppDelegate) {
         self.target = target
@@ -44,9 +45,14 @@ final class MenuBuilder: NSObject, NSWindowDelegate {
         let screen = statusWindow.screen ?? NSScreen.main
         let visible = screen?.visibleFrame ?? .zero
         let x = min(max(visible.minX + 8, screenRect.maxX - size.width), visible.maxX - size.width - 8)
-        let y = max(visible.minY + 8, screenRect.minY - size.height - 4)
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        anchorTop = screenRect.minY - 4
+        panel.setFrameTopLeftPoint(NSPoint(x: x, y: screenRect.minY - 4))
         panel.makeKeyAndOrderFront(nil)
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        guard let top = anchorTop, panel.frame.maxY != top else { return }
+        panel.setFrameTopLeftPoint(NSPoint(x: panel.frame.minX, y: top))
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -84,6 +90,8 @@ private struct ConsolePopoverView: View {
     let toggleHUD: () -> Void
     @ObservedObject private var store = Store.shared
     @State private var eventMonitor: Any?
+    private static let maxListHeight = max(200, (NSScreen.main?.visibleFrame.height ?? 800) - 360)
+    @State private var listHeight = ConsolePopoverView.maxListHeight
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -93,7 +101,12 @@ private struct ConsolePopoverView: View {
                 } else {
                     IdleCard(lastTask: store.lastWorkedTask(), resume: perform(resume))
                 }
-                ProjectsList(toggleTask: { id in let action = perform { toggleTask(id) }; action() })
+                ScrollView {
+                    ProjectsList(toggleTask: { id in let action = perform { toggleTask(id) }; action() })
+                        .background(GeometryReader { Color.clear.preference(key: ListHeightKey.self, value: $0.size.height) })
+                }
+                .frame(height: min(listHeight, Self.maxListHeight))
+                .onPreferenceChange(ListHeightKey.self) { listHeight = $0 }
                 Divider().overlay(Console.border)
                 VStack(spacing: 0) {
                     PopoverActionRow(label: "new task", shortcut: "⌘N", action: perform(newTask))
@@ -155,6 +168,11 @@ private struct ConsolePopoverView: View {
         if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
         eventMonitor = nil
     }
+}
+
+private struct ListHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 private struct RunningCard: View {
@@ -241,6 +259,7 @@ private struct ProjectsList: View {
                     Spacer()
                     Text("\(Format.duration(totals.time)) \(Console.money(totals.money))")
                         .font(Console.mono(10)).foregroundStyle(Console.tertiary).monospacedDigit()
+                        .lineLimit(1).layoutPriority(1)
                 }
                 .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 2)
                 let tasks = store.tasks(of: project.id).filter { !$0.isFinished }
