@@ -24,7 +24,17 @@ Tock lives in your macOS menu bar. Start a task, watch the timer (and your money
 - **Forgot-to-stop protection** — edit any session's start and end date and time in the Manage window, overnight sessions included.
 - **Any currency** — set the symbol (or clear it) in the Manage sidebar.
 - **CSV export** — one file with every task, ready for bookkeeping or pasting into an invoice.
-- **100% local** — data is plain JSON at `~/Library/Application Support/Tock/store.json`. The timer even survives a relaunch mid-session. If the file can't be read, Tock keeps it as `store.unreadable-<timestamp>.json` and tells you before starting fresh.
+- **100% local** — data is plain JSON at `~/Library/Application Support/Tock/store.json`. The timer even survives a relaunch mid-session. If the file can't be read, Tock keeps it as `store.unreadable-<timestamp>.json` and tells you before starting fresh. If a save ever fails, Tock tells you right away.
+
+## Install
+
+1. Download the latest `Tock-vX.Y.Z.zip` from [Releases](https://github.com/BasharIQ/tock/releases). It is a universal build for Apple silicon and Intel Macs on macOS 13 or later.
+2. Unzip it and drag `Tock.app` to `/Applications`.
+3. Tock is not notarized, so macOS blocks the first launch. Clear the quarantine flag once:
+
+```bash
+xattr -cr /Applications/Tock.app
+```
 
 ## CSV format
 
@@ -46,24 +56,22 @@ The session that is running when you export is included.
 Requires macOS 13+ and Xcode. The Command Line Tools alone lack SwiftUI's macro plugins. `build_app.sh` uses `/Applications/Xcode.app` automatically. For `swift test`, run `sudo xcode-select -s /Applications/Xcode.app` once, or prefix the command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 ```bash
-git clone https://github.com/<you>/tock.git
+git clone https://github.com/BasharIQ/tock.git
 cd tock
 
 # run tests
 swift test
 
-# build the .app bundle
+# build a universal Tock.app (set VERSION=x.y.z to stamp a version)
 ./scripts/build_app.sh
 open build/Tock.app
 ```
 
-### Install the built app
+Drag `build/Tock.app` to `/Applications` to install your build.
 
-Drag `build/Tock.app` to `/Applications`. Since the app is not notarized, macOS Gatekeeper may warn on first launch from a downloaded zip:
+### Releasing
 
-```bash
-xattr -cr /Applications/Tock.app
-```
+Push a tag like `v1.0.0`. GitHub Actions runs the tests, builds the universal app, and attaches `Tock-v1.0.0.zip` to a new release.
 
 ### App icon
 
