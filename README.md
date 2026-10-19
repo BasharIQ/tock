@@ -14,6 +14,10 @@ No accounts. No cloud. No subscription. Your data never leaves your Mac.
 
 Tock lives in your macOS menu bar. Start a task, watch the timer (and your money) tick up, stop when you step away, and **Finish** a task when it's done. Export everything to CSV when it's time to invoice.
 
+<p align="center">
+  <img src="docs/screenshots/popover.png" alt="The Tock popover recording a task, with per-project totals" width="372">
+</p>
+
 ## Features
 
 - **Projects → Tasks → sessions.** Projects carry an hourly rate; tasks record time in resumable sessions. Starting one task automatically stops the running one.
@@ -25,6 +29,14 @@ Tock lives in your macOS menu bar. Start a task, watch the timer (and your money
 - **Any currency** — set the symbol (or clear it) in the Manage sidebar.
 - **CSV export** — one file with every task, ready for bookkeeping or pasting into an invoice.
 - **100% local** — data is plain JSON at `~/Library/Application Support/Tock/store.json`. The timer even survives a relaunch mid-session. If the file can't be read, Tock keeps it as `store.unreadable-<timestamp>.json` and tells you before starting fresh. If a save ever fails, Tock tells you right away.
+
+<p align="center">
+  <img src="docs/screenshots/manage.png" alt="The Manage window listing a project's tasks with time, hours, amount and status" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/hud.png" alt="The floating HUD showing the running task, elapsed time and earnings" width="392">
+</p>
 
 ## Install
 
