@@ -183,4 +183,86 @@ extension Store {
         #expect(store.totals(projectID: project.id).money == 200)
         #expect(store.grandTotals().money == 200)
     }
+
+    @Test func updateSessionFixesForgottenStop() {
+        let (store, url) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        let start = Date(timeIntervalSince1970: 0)
+        store.addSession(taskID: task.id, start: start, end: start.addingTimeInterval(36_000))
+        store.updateSession(taskID: task.id, index: 0, start: start, end: start.addingTimeInterval(3_600))
+        #expect(Store(fileURL: url).data.tasks[0].totalTime == 3_600)
+    }
+
+    @Test func updateSessionClampsEndBeforeStart() {
+        let (store, _) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        let start = Date(timeIntervalSince1970: 10_000)
+        store.addSession(taskID: task.id, start: start, end: start.addingTimeInterval(60))
+        store.updateSession(taskID: task.id, index: 0, start: start, end: start.addingTimeInterval(-600))
+        #expect(store.data.tasks[0].sessions[0].end == start)
+    }
+
+    @Test func overnightSessionCountsFullDuration() {
+        let (store, _) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        let start = ISO8601DateFormatter().date(from: "2026-10-01T22:00:00Z")!
+        let end = ISO8601DateFormatter().date(from: "2026-10-02T02:30:00Z")!
+        store.addSession(taskID: task.id, start: start, end: end)
+        #expect(store.data.tasks[0].totalTime == 16_200)
+    }
+
+    @Test func deleteSessionRemovesOnlyThatSession() {
+        let (store, _) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        let start = Date(timeIntervalSince1970: 0)
+        store.addSession(taskID: task.id, start: start, end: start.addingTimeInterval(60))
+        store.addSession(taskID: task.id, start: start, end: start.addingTimeInterval(120))
+        store.deleteSession(taskID: task.id, index: 0)
+        #expect(store.data.tasks[0].sessions.map(\.duration) == [120])
+    }
+
+    @Test func sessionEditsIgnoreOutOfRangeIndex() {
+        let (store, _) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        let start = Date(timeIntervalSince1970: 0)
+        store.addSession(taskID: task.id, start: start, end: start.addingTimeInterval(60))
+        store.updateSession(taskID: task.id, index: 5, start: start, end: start.addingTimeInterval(999))
+        store.deleteSession(taskID: task.id, index: 5)
+        #expect(store.data.tasks[0].sessions.map(\.duration) == [60])
+    }
+
+    @Test func renamesAndRatePersist() {
+        let (store, url) = makeStore()
+        let project = store.addProject(name: "Old", hourlyRate: 50)
+        let task = store.addTask(name: "Draft", projectID: project.id)!
+        store.renameProject(id: project.id, name: "Client B")
+        store.renameTask(id: task.id, name: "Final")
+        store.setRate(projectID: project.id, rate: 75.5)
+        let reloaded = Store(fileURL: url)
+        #expect(reloaded.data.projects.last?.name == "Client B")
+        #expect(reloaded.data.projects.last?.hourlyRate == 75.5)
+        #expect(reloaded.data.tasks[0].name == "Final")
+    }
+
+    @Test func negativeRateIsClampedToZero() {
+        let (store, _) = makeStore()
+        let project = store.addProject(name: "P", hourlyRate: 50)
+        store.setRate(projectID: project.id, rate: -10)
+        #expect(store.data.projects.last?.hourlyRate == 0)
+    }
+
+    @Test func currencySymbolPersists() {
+        let (store, url) = makeStore()
+        store.setCurrencySymbol("€")
+        #expect(Store(fileURL: url).data.currencySymbol == "€")
+    }
+
+    @Test func deletingRunningTaskStopsTimer() {
+        let (store, _) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        store.start(taskID: task.id)
+        store.deleteTask(id: task.id)
+        #expect(!store.isRunning)
+        #expect(store.data.tasks.isEmpty)
+    }
 }
