@@ -1,0 +1,23 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: swift test
+      - run: VERSION="${GITHUB_REF_NAME#v}" ./scripts/build_app.sh
+      - run: ditto -c -k --keepParent build/Tock.app "build/Tock-${GITHUB_REF_NAME}.zip"
+      - run: gh release create "$GITHUB_REF_NAME" "build/Tock-${GITHUB_REF_NAME}.zip" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
