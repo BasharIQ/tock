@@ -16,12 +16,15 @@ final class OverlayPanel: NSPanel {
         hasShadow = true
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        isMovableByWindowBackground = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         contentView = NSHostingView(rootView: OverlayContentView())
         if !setFrameUsingName("TockHUD") || !isOnScreen { positionAtTopRight() }
         setFrameAutosaveName("TockHUD")
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown { performDrag(with: event) } else { super.sendEvent(event) }
     }
 
     private var isOnScreen: Bool { NSScreen.screens.contains { $0.visibleFrame.intersects(frame) } }
