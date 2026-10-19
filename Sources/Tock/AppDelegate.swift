@@ -30,8 +30,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let backup = store.backupURL {
             alert("Tock couldn't read its data file, so it started fresh. The old file was kept at \(backup.path).")
         }
+        if store.saveError != nil { alertSaveFailed() }
 
         NotificationCenter.default.addObserver(forName: Store.changedNotification, object: nil, queue: .main) { [weak self] _ in self?.tick() }
+        NotificationCenter.default.addObserver(forName: Store.saveFailedNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.async { self?.alertSaveFailed() }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         tick()
     }
@@ -161,5 +165,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = message
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
+    }
+
+    private func alertSaveFailed() {
+        guard let error = store.saveError else { return }
+        alert("Tock couldn't save your data, so recent changes may be lost when it quits. \(error.localizedDescription)")
     }
 }

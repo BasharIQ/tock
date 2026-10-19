@@ -265,4 +265,13 @@ extension Store {
         #expect(!store.isRunning)
         #expect(store.data.tasks.isEmpty)
     }
+
+    @Test func saveFailureIsReportedAndClears() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tock-test-\(UUID().uuidString)")
+        let store = Store(fileURL: dir.appendingPathComponent("store.json"))
+        #expect(store.saveError != nil)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        store.setCurrencySymbol("€")
+        #expect(store.saveError == nil)
+    }
 }

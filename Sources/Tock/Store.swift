@@ -5,12 +5,14 @@ import Foundation
 /// a change notification that the menu, overlay, and Manage window observe.
 final class Store: ObservableObject {
     static let changedNotification = Notification.Name("TockStoreChanged")
+    static let saveFailedNotification = Notification.Name("TockStoreSaveFailed")
 
     static let shared = Store()
 
     private let fileURL: URL
     private(set) var data: StoreData
     private(set) var backupURL: URL?
+    private(set) var saveError: Error?
 
     init(fileURL: URL? = nil) {
         let dir = FileManager.default
@@ -250,8 +252,13 @@ final class Store: ObservableObject {
             encoder.dateEncodingStrategy = .iso8601
             let payload = try encoder.encode(data)
             try payload.write(to: fileURL, options: .atomic)
+            saveError = nil
         } catch {
             NSLog("Tock: failed to save store: \(error)")
+            if saveError == nil {
+                saveError = error
+                NotificationCenter.default.post(name: Self.saveFailedNotification, object: nil)
+            }
         }
         objectWillChange.send()
         NotificationCenter.default.post(name: Self.changedNotification, object: nil)
