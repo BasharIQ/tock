@@ -1,7 +1,4 @@
 #!/bin/bash
-# Smoke-tests the built Tock.app against an isolated temp home.
-# Usage: ./scripts/smoke_app.sh                 (builds first)
-#        ./scripts/smoke_app.sh --skip-build    (or SKIP_BUILD=1)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -72,8 +69,9 @@ dead() { ! kill -0 "$1" 2>/dev/null; }
 
 launch() {
     local home="$1"
+    shift
     mkdir -p "$home"
-    CFFIXED_USER_HOME="$home" "$BIN" >"$home/app.log" 2>&1 &
+    CFFIXED_USER_HOME="$home" "$BIN" "$@" >"$home/app.log" 2>&1 &
     LAUNCHED_PID=$!
     PIDS+=("$LAUNCHED_PID")
 }
@@ -150,20 +148,21 @@ check "B: task still present" grep -q "Write report" "$STORE_B"
 terminate "$PID_B"
 check "B: app exited after SIGTERM" dead "$PID_B"
 
-echo "Case C: unreadable store"
+echo "Case C: unreadable store on a Buddhist-calendar locale"
 HOME_C="$TMP_ROOT/home-c"
 SUPPORT_C="$HOME_C/Library/Application Support/Tock"
 STORE_C="$SUPPORT_C/store.json"
 mkdir -p "$SUPPORT_C"
 BAD_BYTES='{"projects": [oops this is not json'
 printf '%s' "$BAD_BYTES" >"$STORE_C"
-launch "$HOME_C"
+launch "$HOME_C" -AppleLocale th_TH
 PID_C=$LAUNCHED_PID
 backup_present() { compgen -G "$SUPPORT_C/store.unreadable-*.json"; }
 fresh_store_ready() { store_has_general "$STORE_C"; }
 wait_for 10 backup_present
 check "C: store.unreadable-*.json appeared" backup_present
 BACKUP_C="$(compgen -G "$SUPPORT_C/store.unreadable-*.json" | head -n 1)"
+check "C: backup name is Gregorian ($(basename "$BACKUP_C"))" grep -Eq '/store\.unreadable-20[0-9]{6}-[0-9]{6}\.json$' <<<"$BACKUP_C"
 check "C: backup holds the original bytes" test "$(cat "$BACKUP_C" 2>/dev/null)" = "$BAD_BYTES"
 wait_for 10 fresh_store_ready
 check "C: fresh store.json has a General project" fresh_store_ready
