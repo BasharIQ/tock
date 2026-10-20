@@ -266,6 +266,24 @@ extension Store {
         #expect(store.data.tasks.isEmpty)
     }
 
+    @Test func clearedCurrencySymbolStaysCleared() {
+        let (store, url) = makeStore()
+        store.setCurrencySymbol("")
+        #expect(Store(fileURL: url).data.currencySymbol == "")
+    }
+
+    @Test func deletingAnotherProjectKeepsTimerRunning() {
+        let (store, _) = makeStore()
+        let keep = store.addProject(name: "Keep", hourlyRate: 0)
+        let drop = store.addProject(name: "Drop", hourlyRate: 0)
+        let task = store.addTask(name: "A", projectID: keep.id)!
+        _ = store.addTask(name: "B", projectID: drop.id)
+        store.start(taskID: task.id)
+        store.deleteProject(id: drop.id)
+        #expect(store.data.runningTaskID == task.id)
+        #expect(store.data.tasks.map(\.name) == ["A"])
+    }
+
     @Test func saveFailureIsReportedAndClears() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tock-test-\(UUID().uuidString)")
         let store = Store(fileURL: dir.appendingPathComponent("store.json"))
