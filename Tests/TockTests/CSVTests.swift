@@ -2,10 +2,16 @@ import Foundation
 import Testing
 @testable import Tock
 
+private func localDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+}
+
 private func sampleData() -> StoreData {
     let project = Project(name: "Client A", hourlyRate: 60)
     var finished = Task(name: "Design", projectID: project.id)
-    let start = Date(timeIntervalSince1970: 1_700_000_000)
+    let start = localDate(2026, 3, 7, 22, 30)
     finished.sessions = [Session(start: start, end: start.addingTimeInterval(5_400))]
     finished.finishedAt = start.addingTimeInterval(6_000)
 
@@ -31,7 +37,8 @@ private func sampleData() -> StoreData {
         let row = lines().first { $0.contains("Design") }
         let columns = row!.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
         #expect(columns[0] == "Client A")
-        #expect(columns[3] == Format.date(Date(timeIntervalSince1970: 1_700_000_600))) // date finished
+        #expect(columns[2] == "2026-03-07 22:30")
+        #expect(columns[3] == "2026-03-08")
         #expect(columns[4] == "1:30:00")
         #expect(columns[5] == "1.50")
         #expect(columns[6] == "60.00")
@@ -76,11 +83,20 @@ private func sampleData() -> StoreData {
     @Test func startedIsEarliestSession() {
         let project = Project(name: "P", hourlyRate: 0)
         var task = Task(name: "T", projectID: project.id)
-        let late = Date(timeIntervalSince1970: 1_700_100_000)
-        let early = Date(timeIntervalSince1970: 1_700_000_000)
+        let late = localDate(2026, 10, 2, 9, 0)
+        let early = localDate(2026, 9, 30, 14, 5)
         task.sessions = [Session(start: late, end: late.addingTimeInterval(60)), Session(start: early, end: early.addingTimeInterval(60))]
         let row = CSVExporter.makeCSV(data: StoreData(projects: [project], tasks: [task])).split(separator: "\n")[1]
-        #expect(row.split(separator: ",")[2] == Format.dateTime(early))
+        #expect(row.split(separator: ",")[2] == "2026-09-30 14:05")
+    }
+
+    @Test func rowQuotesNamesWithCommasAndQuotes() {
+        let project = Project(name: "Acme, Inc.", hourlyRate: 80)
+        var task = Task(name: "Fix \"login\"", projectID: project.id)
+        task.sessions = [Session(start: localDate(2026, 10, 1, 9, 0), end: localDate(2026, 10, 1, 9, 45))]
+        task.finishedAt = localDate(2026, 10, 2, 12, 0)
+        let csv = CSVExporter.makeCSV(data: StoreData(projects: [project], tasks: [task]))
+        #expect(csv == "\u{FEFF}Project,Task,Started,Date Finished,Time Taken,Hours,Rate,Amount\n\"Acme, Inc.\",\"Fix \"\"login\"\"\",2026-10-01 09:00,2026-10-02,0:45:00,0.75,80.00,60.00\n")
     }
 }
 

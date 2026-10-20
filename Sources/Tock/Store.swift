@@ -233,10 +233,8 @@ final class Store: ObservableObject {
     // MARK: - Persistence
 
     private func moveUnreadableFileAside() {
-        let stamp = DateFormatter()
-        stamp.dateFormat = "yyyyMMdd-HHmmss"
         let backup = fileURL.deletingPathExtension()
-            .appendingPathExtension("unreadable-\(stamp.string(from: Date())).json")
+            .appendingPathExtension("unreadable-\(Format.posix("yyyyMMdd-HHmmss").string(from: Date())).json")
         do {
             try FileManager.default.moveItem(at: fileURL, to: backup)
             backupURL = backup

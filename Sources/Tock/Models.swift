@@ -101,14 +101,17 @@ enum Format {
     }
 
     static func date(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
+        posix("yyyy-MM-dd").string(from: date)
     }
 
     static func dateTime(_ date: Date) -> String {
+        posix("yyyy-MM-dd HH:mm").string(from: date)
+    }
+
+    static func posix(_ format: String) -> DateFormatter {
         let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd HH:mm"
-        return f.string(from: date)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = format
+        return f
     }
 }

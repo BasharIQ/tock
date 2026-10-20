@@ -6,9 +6,7 @@ enum CSVExporter {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType.commaSeparatedText]
         panel.canCreateDirectories = true
-        let stamp = DateFormatter()
-        stamp.dateFormat = "yyyyMMdd-HHmm"
-        panel.nameFieldStringValue = "tock-\(stamp.string(from: Date())).csv"
+        panel.nameFieldStringValue = "tock-\(Format.posix("yyyyMMdd-HHmm").string(from: Date())).csv"
 
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
