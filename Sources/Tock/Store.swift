@@ -78,7 +78,8 @@ final class Store: ObservableObject {
 
     /// Starts a task, stopping any other running task first. Reopens finished tasks.
     func start(taskID: UUID, at date: Date = Date()) {
-        if isRunning, data.runningTaskID != taskID { stop(at: date) }
+        guard !(isRunning && data.runningTaskID == taskID) else { return }
+        if isRunning { stop(at: date) }
         guard let index = data.tasks.firstIndex(where: { $0.id == taskID }) else { return }
         data.tasks[index].finishedAt = nil
         data.runningTaskID = taskID

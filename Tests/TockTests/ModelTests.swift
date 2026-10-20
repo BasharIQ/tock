@@ -266,6 +266,15 @@ extension Store {
         #expect(store.data.tasks.isEmpty)
     }
 
+    @Test func startingTheRunningTaskKeepsItsElapsedTime() {
+        let (store, _) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        store.start(taskID: task.id, at: Date(timeIntervalSince1970: 1_000))
+        store.start(taskID: task.id, at: Date(timeIntervalSince1970: 2_000))
+        store.stop(at: Date(timeIntervalSince1970: 3_000))
+        #expect(store.data.tasks[0].sessions.map(\.duration) == [2_000])
+    }
+
     @Test func clearedCurrencySymbolStaysCleared() {
         let (store, url) = makeStore()
         store.setCurrencySymbol("")
