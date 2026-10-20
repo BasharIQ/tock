@@ -162,6 +162,18 @@ extension Store {
         #expect(store.data.tasks.first?.totalTime == 28_800)
     }
 
+    @Test func runningTaskMissingFromStoreFileIsNotLeftRunning() throws {
+        let (_, url) = makeStore()
+        let projectID = UUID()
+        try """
+        {"projects":[{"id":"\(projectID)","name":"P"}],"tasks":[],
+         "runningTaskID":"\(UUID())","runningStart":"2026-10-01T09:00:00Z"}
+        """.write(to: url, atomically: true, encoding: .utf8)
+        let store = Store(fileURL: url)
+        #expect(!store.isRunning)
+        #expect(store.data.runningTaskID == nil)
+    }
+
     @Test func unreadableStoreFileIsKeptAsBackup() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tock-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

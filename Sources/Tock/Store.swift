@@ -26,6 +26,10 @@ final class Store: ObservableObject {
                 let decoder = JSONDecoder()
                 decoder.dateDecodingStrategy = .iso8601
                 data = try decoder.decode(StoreData.self, from: Data(contentsOf: self.fileURL))
+                if let id = data.runningTaskID, !data.tasks.contains(where: { $0.id == id }) {
+                    data.runningTaskID = nil
+                    data.runningStart = nil
+                }
             } catch {
                 NSLog("Tock: failed to load store: \(error)")
                 moveUnreadableFileAside()
