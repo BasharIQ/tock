@@ -57,6 +57,8 @@ private func sampleData() -> StoreData {
         #expect(CSVExporter.escape("a,b") == "\"a,b\"")
         #expect(CSVExporter.escape("say \"hi\"") == "\"say \"\"hi\"\"\"")
         #expect(CSVExporter.escape("line\nbreak") == "\"line\nbreak\"")
+        #expect(CSVExporter.escape("line\rbreak") == "\"line\rbreak\"")
+        #expect(CSVExporter.escape("line\r\nbreak") == "\"line\r\nbreak\"")
     }
 
     @Test func bomPrefix() {
