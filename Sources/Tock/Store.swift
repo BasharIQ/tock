@@ -184,6 +184,11 @@ final class Store: ObservableObject {
         save()
     }
 
+    func addPlaceholderSession(taskID: UUID, now: Date = Date()) {
+        let end = data.runningTaskID == taskID ? min(now, data.runningStart ?? now) : now
+        addSession(taskID: taskID, start: end.addingTimeInterval(-3_600), end: end)
+    }
+
     func updateSession(taskID: UUID, index: Int, start: Date, end: Date) {
         guard let i = data.tasks.firstIndex(where: { $0.id == taskID }),
               data.tasks[i].sessions.indices.contains(index) else { return }

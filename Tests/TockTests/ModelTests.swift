@@ -305,6 +305,21 @@ extension Store {
         #expect(store.data.tasks.map(\.name) == ["A"])
     }
 
+    @Test func placeholderSessionEndsWhereTheRunningSessionStarts() {
+        let (store, _) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        store.start(taskID: task.id, at: Date(timeIntervalSince1970: 10_000))
+        store.addPlaceholderSession(taskID: task.id, now: Date(timeIntervalSince1970: 11_200))
+        #expect(store.data.tasks[0].sessions == [Session(start: Date(timeIntervalSince1970: 6_400), end: Date(timeIntervalSince1970: 10_000))])
+    }
+
+    @Test func placeholderSessionOnIdleTaskIsTheLastHour() {
+        let (store, _) = makeStore()
+        let task = store.addTask(name: "A", projectID: store.data.projects[0].id)!
+        store.addPlaceholderSession(taskID: task.id, now: Date(timeIntervalSince1970: 11_200))
+        #expect(store.data.tasks[0].sessions == [Session(start: Date(timeIntervalSince1970: 7_600), end: Date(timeIntervalSince1970: 11_200))])
+    }
+
     @Test func saveFailureIsReportedAndClears() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tock-test-\(UUID().uuidString)")
         let store = Store(fileURL: dir.appendingPathComponent("store.json"))

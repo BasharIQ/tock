@@ -333,9 +333,7 @@ struct SessionsEditor: View {
             } else if task.sessions.isEmpty {
                 Text("— no sessions").font(Console.mono(11)).foregroundStyle(Console.muted).padding(.leading, 20)
             }
-            Button("+ add session") {
-                let now = Date(); store.addSession(taskID: task.id, start: now.addingTimeInterval(-3600), end: now)
-            }.buttonStyle(.plain).font(Console.mono(11)).foregroundStyle(Console.tertiary).padding(.leading, 20).padding(.top, 2)
+            Button("+ add session") { store.addPlaceholderSession(taskID: task.id) }.buttonStyle(.plain).font(Console.mono(11)).foregroundStyle(Console.tertiary).padding(.leading, 20).padding(.top, 2)
         }
         .padding(.top, 4).padding(.leading, 46).padding(.trailing, 16).padding(.bottom, 10)
         .foregroundStyle(Console.secondary)
