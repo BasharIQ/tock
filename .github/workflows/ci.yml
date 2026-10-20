@@ -15,3 +15,4 @@ jobs:
           xcode-version: latest-stable
       - run: swift test
       - run: ./scripts/build_app.sh
+      - run: ./scripts/smoke_app.sh --skip-build
