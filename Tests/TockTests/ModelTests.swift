@@ -114,6 +114,29 @@ extension Store {
         #expect(abs(Format.decimalHours(3_723) - 1.03) < 0.0001) // 1.0341… → 1.03
     }
 
+    @Test(arguments: [
+        ("", 0.0), ("75", 75), (" 80 ", 80), ("12.5", 12.5), ("12,5", 12.5), ("12,50", 12.5),
+        ("1,500", 1_500), ("1.500", 1_500), ("1 500", 1_500), ("1'500", 1_500), ("1,50,000", 150_000),
+        ("1,234.56", 1_234.56), ("1.234,56", 1_234.56),
+    ])
+    func parsesRateTyping(text: String, rate: Double) {
+        #expect(Format.parseRate(text) == rate)
+    }
+
+    @Test(arguments: ["-5", "abc", "1e3", "inf", "nan", "1.2.3", "12,"])
+    func rejectsInvalidRate(text: String) {
+        #expect(Format.parseRate(text) == nil)
+    }
+
+    @Test func rateFieldShowsAndReadsBackTheRate() throws {
+        let style = RateFormatStyle()
+        #expect(style.format(1_500) == "1500")
+        #expect(style.format(12.5) == "12.50")
+        #expect(try style.parseStrategy.parse("12.50") == 12.5)
+        #expect(try style.parseStrategy.parse("5,000") == 5_000)
+        #expect(throws: CocoaError.self) { try style.parseStrategy.parse("-5") }
+    }
+
     @Test func durationFormatting() {
         #expect(Format.duration(0) == "0:00:00")
         #expect(Format.duration(59) == "0:00:59")

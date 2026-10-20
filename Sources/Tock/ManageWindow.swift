@@ -176,7 +176,7 @@ struct ProjectDetailView: View {
                 HStack(spacing: 4) {
                     Text("rate").foregroundStyle(Console.tertiary)
                     Text(store.data.currencySymbol)
-                    TextField("0", value: Binding(get: { project.hourlyRate }, set: { store.setRate(projectID: project.id, rate: $0) }), format: .number)
+                    TextField("0", value: Binding(get: { project.hourlyRate }, set: { store.setRate(projectID: project.id, rate: $0) }), format: RateFormatStyle())
                         .textFieldStyle(.plain).frame(width: 52)
                 }.font(Console.mono(11)).padding(.horizontal, 8).frame(height: 26).fixedSize()
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Console.controlBorder, lineWidth: 1))
@@ -406,17 +406,28 @@ private struct DashedUnderline: Shape {
     }
 }
 
+struct RateFormatStyle: ParseableFormatStyle {
+    struct Strategy: ParseStrategy {
+        func parse(_ value: String) throws -> Double {
+            guard let rate = Format.parseRate(value) else { throw CocoaError(.formatting) }
+            return rate
+        }
+    }
+
+    var parseStrategy: Strategy { Strategy() }
+
+    func format(_ value: Double) -> String {
+        value == value.rounded() ? String(format: "%.0f", value) : Format.moneyString(value)
+    }
+}
+
 struct NewProjectSheet: View {
     let created: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var rate = ""
     private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
-    private var parsedRate: Double? {
-        let text = rate.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        if text.isEmpty { return 0 }
-        return Double(text).flatMap { $0 >= 0 ? $0 : nil }
-    }
+    private var parsedRate: Double? { Format.parseRate(rate) }
     var body: some View {
         ConsoleSheet(title: "new project") {
             ConsoleField(label: "name", text: $name, placeholder: "project name")

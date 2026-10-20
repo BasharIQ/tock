@@ -100,6 +100,24 @@ enum Format {
         money(decimalHours(interval) * rate)
     }
 
+    static func parseRate(_ text: String) -> Double? {
+        let text = text.filter { !" \u{00A0}\u{202F}'’".contains($0) }
+        if text.isEmpty { return 0 }
+        let isSeparator: (Character) -> Bool = { $0 == "." || $0 == "," }
+        let isDigits: (Substring) -> Bool = { $0.allSatisfy { $0.isASCII && $0.isNumber } }
+        guard let last = text.lastIndex(where: isSeparator) else {
+            return isDigits(text[...]) ? Double(text) : nil
+        }
+        let fraction = text[text.index(after: last)...]
+        if fraction.count == 3 {
+            let whole = text.filter { !isSeparator($0) }[...]
+            return isDigits(whole) ? Double(whole) : nil
+        }
+        guard !fraction.isEmpty, isDigits(fraction), !text[..<last].contains(text[last]) else { return nil }
+        let whole = text[..<last].filter { !isSeparator($0) }[...]
+        return isDigits(whole) ? Double("0\(whole).\(fraction)") : nil
+    }
+
     static func date(_ date: Date) -> String {
         posix("yyyy-MM-dd").string(from: date)
     }
